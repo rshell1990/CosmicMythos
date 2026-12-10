@@ -54,9 +54,19 @@ namespace CosmicMythos
                     rock.Shatter();
                 }
 
+                if (hit.TryGetComponent(out BreakablePot2D pot))
+                {
+                    pot.BreakNow();
+                }
+
                 if (hit.TryGetComponent(out ShopRerollAltar2D reroll))
                 {
                     reroll.RerollAllPedestalsInRoom();
+                }
+
+                if (hit.TryGetComponent(out VolatileCoreProp2D volatileCore))
+                {
+                    volatileCore.Detonate();
                 }
             }
 

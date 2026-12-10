@@ -30,6 +30,8 @@ namespace CosmicMythos
 
         private void HandleDeathLoot()
         {
+            CosmicRunManager.Instance?.RecordEnemyDefeated();
+
             if (deathBurstVFXPrefab != null)
             {
                 Instantiate(deathBurstVFXPrefab, transform.position, Quaternion.identity);
@@ -69,7 +71,7 @@ namespace CosmicMythos
         private void SpawnWithJitter(GameObject prefab)
         {
             Vector2 offset = Random.insideUnitCircle * 0.45f;
-            Instantiate(prefab, (Vector2)transform.position + offset, Quaternion.identity);
+            Instantiate(prefab, (Vector2)transform.position + offset, Quaternion.identity, transform.parent);
         }
     }
 }

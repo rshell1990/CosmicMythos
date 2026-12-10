@@ -36,6 +36,7 @@ namespace CosmicMythos
         [Header("Pause / Stats Modal (Esc)")]
         public GameObject pausePanel;
         public TextMeshProUGUI pauseStatsText;
+        public TextMeshProUGUI pauseCodexText;
         public Button pauseResumeButton;
         public Button pauseRestartButton;
         public Button pauseCharSelectButton;
@@ -45,6 +46,7 @@ namespace CosmicMythos
         public GameObject characterSelectPanel;
         public Transform characterListContainer;
         public GameObject characterButtonPrefab;
+        public TMP_InputField characterSeedInput;
 
         [Header("Pillar Hub Starlight Upgrades")]
         public GameObject pillarHubPanel;
@@ -309,10 +311,10 @@ namespace CosmicMythos
             }
 
             string floorInfo = mgr != null && mgr.floorGenerator != null
-                ? $"Floor {mgr.currentFloor} ({mgr.floorGenerator.activeGodTheme}) | Seed: COSM-{mgr.floorGenerator.ActiveRunSeed}"
+                ? $"Floor {mgr.currentFloor} ({mgr.floorGenerator.activeGodTheme}) | Seed: COSM-{mgr.floorGenerator.ActiveRunSeed}\nTime: {mgr.GetFormattedRunTime()} | Rooms: {mgr.roomsCleared} | Slain: {mgr.enemiesDefeated}"
                 : "Floor 1";
 
-            pauseStatsText.text =
+            string statsSummary =
                 $"{floorInfo}\n\n" +
                 $"Power: {stats.Power:F1}\n" +
                 $"Cadence: {stats.Cadence:F2}x\n" +
@@ -322,6 +324,102 @@ namespace CosmicMythos
                 $"Agility: {stats.Agility:F2}\n" +
                 $"Bonus Charges: +{stats.BonusCharges}\n" +
                 $"Split Gen: {stats.SplitGenerations} ({1 << stats.SplitGenerations}x)";
+
+            string codexSummary = BuildCodexSummary(player);
+
+            if (pauseCodexText != null)
+            {
+                pauseStatsText.text = statsSummary;
+                pauseCodexText.text = codexSummary;
+            }
+            else
+            {
+                pauseStatsText.text = statsSummary + "\n\n" + codexSummary;
+            }
+        }
+
+        private string BuildCodexSummary(GameObject player)
+        {
+            var sb = new System.Text.StringBuilder();
+
+            HymnDeckController deck = player.GetComponent<HymnDeckController>();
+            if (deck != null && deck.equippedHymns.Count > 0)
+            {
+                sb.AppendLine("<b>HYMNS</b>");
+                for (int i = 0; i < deck.equippedHymns.Count; i++)
+                {
+                    HymnAttackData hymn = deck.equippedHymns[i].data;
+                    if (hymn == null) continue;
+                    string marker = i == deck.activeSlotIndex ? "> " : "- ";
+                    string chargeTag = hymn.maxCharges > 0 ? $" [{deck.equippedHymns[i].currentCharges}/{hymn.maxCharges}]" : "";
+                    sb.AppendLine($"{marker}{hymn.hymnName}{chargeTag}");
+                }
+                sb.AppendLine();
+            }
+
+            SiblingInventory inv = player.GetComponent<SiblingInventory>();
+            if (inv != null)
+            {
+                sb.AppendLine($"<b>RELICS ({inv.collectedRelics.Count})</b>");
+                if (inv.collectedRelics.Count == 0)
+                {
+                    sb.AppendLine("- None yet");
+                }
+                else
+                {
+                    for (int i = 0; i < inv.collectedRelics.Count; i++)
+                    {
+                        EmotionItemData r = inv.collectedRelics[i];
+                        if (r != null) sb.AppendLine($"- {r.itemName}: {r.loreDescription}");
+                    }
+                }
+                sb.AppendLine();
+
+                if (inv.grantedBlessings.Count > 0)
+                {
+                    sb.AppendLine($"<b>BLESSINGS ({inv.grantedBlessings.Count})</b>");
+                    for (int i = 0; i < inv.grantedBlessings.Count; i++)
+                    {
+                        GodBlessingData b = inv.grantedBlessings[i];
+                        if (b != null) sb.AppendLine($"- {b.blessingName} ({b.patronGod})");
+                    }
+                    sb.AppendLine();
+                }
+            }
+
+            ActiveRelicHolder active = player.GetComponent<ActiveRelicHolder>();
+            PixieHolder pixies = player.GetComponent<PixieHolder>();
+            if ((active != null && active.equippedActiveRelic != null) || (pixies != null && pixies.equippedPixies.Count > 0))
+            {
+                sb.AppendLine("<b>COMPANIONS & ACTIVE</b>");
+                if (active != null && active.equippedActiveRelic != null)
+                {
+                    sb.AppendLine($"- Active [R]: {active.equippedActiveRelic.relicName}");
+                }
+                if (pixies != null)
+                {
+                    for (int i = 0; i < pixies.equippedPixies.Count; i++)
+                    {
+                        if (pixies.equippedPixies[i] != null)
+                        {
+                            sb.AppendLine($"- Pixie: {pixies.equippedPixies[i].pixieName}");
+                        }
+                    }
+                }
+                sb.AppendLine();
+            }
+
+            DevotionThresholdManager devMgr = player.GetComponent<DevotionThresholdManager>();
+            if (devMgr != null && devMgr.AwakenedTransformations.Count > 0)
+            {
+                sb.AppendLine($"<b>TRANSFORMATIONS ({devMgr.AwakenedTransformations.Count})</b>");
+                foreach (GodAspect god in devMgr.AwakenedTransformations)
+                {
+                    sb.AppendLine($"- {DevotionThresholdManager.GetTransformationTitle(god)} ({god})");
+                }
+            }
+
+            return sb.ToString().TrimEnd();
         }
 
         public void OpenCharacterSelect()
@@ -359,6 +457,10 @@ namespace CosmicMythos
                 {
                     btn.onClick.AddListener(() =>
                     {
+                        if (characterSeedInput != null && mgr.floorGenerator != null)
+                        {
+                            mgr.floorGenerator.SetCustomSeed(characterSeedInput.text);
+                        }
                         mgr.SelectCharacter(charData);
                         characterSelectPanel.SetActive(false);
                         Time.timeScale = 1f;
@@ -444,10 +546,16 @@ namespace CosmicMythos
 
             if (summaryBodyText != null)
             {
+                CosmicRunManager mgr = CosmicRunManager.Instance;
+                string telemetryLine = mgr != null
+                    ? $"\nRun Time: {mgr.GetFormattedRunTime()} | Rooms Cleared: {mgr.roomsCleared} | Foes Slain: {mgr.enemiesDefeated}"
+                    : string.Empty;
+
                 summaryBodyText.text =
                     $"Floor Reached: {floorReached}\n" +
                     $"Starlight Earned: +{starlightEarned}\n" +
-                    $"Total Starlight: {totalStarlight}";
+                    $"Total Starlight: {totalStarlight}" +
+                    telemetryLine;
             }
 
             runSummaryPanel.SetActive(true);

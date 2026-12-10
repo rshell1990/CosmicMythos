@@ -22,6 +22,7 @@ namespace CosmicMythos
         public bool leaveStarOnExpire = false;
         public int pierceRemaining = 0;
         public int wallBouncesRemaining = 0;
+        public bool ignoresObstacles = false;
         public GameObject starNodePrefab;
         public GameObject projectilePrefab;
 
@@ -133,6 +134,21 @@ namespace CosmicMythos
             }
             else if (other.CompareTag("Environment"))
             {
+                if (other.TryGetComponent(out VolatileCoreProp2D volatileCore))
+                {
+                    volatileCore.TakeTearHit();
+                }
+
+                if (ignoresObstacles && (other.GetComponent<BreakableRock2D>() != null || other.GetComponent<BreakablePot2D>() != null))
+                {
+                    return;
+                }
+
+                if (other.TryGetComponent(out BreakablePot2D pot))
+                {
+                    pot.TakeTearHit();
+                }
+
                 if (wallBouncesRemaining > 0)
                 {
                     wallBouncesRemaining--;

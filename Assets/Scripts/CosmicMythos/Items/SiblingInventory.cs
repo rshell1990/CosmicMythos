@@ -15,12 +15,15 @@ namespace CosmicMythos
         public List<GodBlessingData> grantedBlessings = new List<GodBlessingData>();
 
         public List<ProjectileBehaviorModule> ActiveModules { get; private set; } = new List<ProjectileBehaviorModule>();
+        public bool HasRoomShieldMantle { get; private set; }
 
         public event Action OnInventoryChanged;
 
         private SiblingStats _stats;
         private PixieHolder _pixieHolder;
         private CosmicHealth _health;
+        private readonly List<OrbitalFamiliar2D> _spawnedOrbitals = new List<OrbitalFamiliar2D>();
+        private readonly List<ShootingFamiliar2D> _spawnedShooters = new List<ShootingFamiliar2D>();
 
         private void Awake()
         {
@@ -52,6 +55,16 @@ namespace CosmicMythos
                 }
             }
 
+            if (newRelic.grantsOrbitalFamiliar && newRelic.orbitalFamiliarPrefab != null)
+            {
+                SpawnOrbitalFamiliar(newRelic.orbitalFamiliarPrefab);
+            }
+
+            if (newRelic.grantsShootingFamiliar && newRelic.shootingFamiliarPrefab != null)
+            {
+                SpawnShootingFamiliar(newRelic.shootingFamiliarPrefab);
+            }
+
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
 
@@ -78,18 +91,89 @@ namespace CosmicMythos
         {
             collectedRelics.Clear();
             grantedBlessings.Clear();
+            ClearOrbitals();
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
+        }
+
+        private void SpawnOrbitalFamiliar(GameObject prefab)
+        {
+            GameObject instance = Instantiate(prefab, transform.position, Quaternion.identity);
+            OrbitalFamiliar2D orbital = instance.GetComponent<OrbitalFamiliar2D>();
+            if (orbital == null)
+            {
+                orbital = instance.AddComponent<OrbitalFamiliar2D>();
+            }
+            _spawnedOrbitals.Add(orbital);
+
+            // Re-space all active orbitals evenly around the player
+            float angleStep = 360f / _spawnedOrbitals.Count;
+            for (int i = 0; i < _spawnedOrbitals.Count; i++)
+            {
+                if (_spawnedOrbitals[i] != null)
+                {
+                    _spawnedOrbitals[i].Initialize(transform, angleStep * i);
+                }
+            }
+        }
+
+        private void ClearOrbitals()
+        {
+            for (int i = 0; i < _spawnedOrbitals.Count; i++)
+            {
+                if (_spawnedOrbitals[i] != null)
+                {
+                    Destroy(_spawnedOrbitals[i].gameObject);
+                }
+            }
+            _spawnedOrbitals.Clear();
+
+            for (int i = 0; i < _spawnedShooters.Count; i++)
+            {
+                if (_spawnedShooters[i] != null)
+                {
+                    Destroy(_spawnedShooters[i].gameObject);
+                }
+            }
+            _spawnedShooters.Clear();
+        }
+
+        private void SpawnShootingFamiliar(GameObject prefab)
+        {
+            Transform leader = _spawnedShooters.Count > 0 && _spawnedShooters[_spawnedShooters.Count - 1] != null
+                ? _spawnedShooters[_spawnedShooters.Count - 1].transform
+                : transform;
+
+            Vector3 spawnPos = leader.position + Vector3.left * 0.7f;
+            GameObject instance = Instantiate(prefab, spawnPos, Quaternion.identity);
+            ShootingFamiliar2D fam = instance.GetComponent<ShootingFamiliar2D>();
+            if (fam == null)
+            {
+                fam = instance.AddComponent<ShootingFamiliar2D>();
+            }
+            fam.Initialize(leader, transform);
+            _spawnedShooters.Add(fam);
+        }
+
+        public void RefreshRoomShieldMantle()
+        {
+            if (HasRoomShieldMantle && _health != null)
+            {
+                _health.SetMantleShield(true);
+            }
         }
 
         private void RebuildModulesAndStats()
         {
             ActiveModules.Clear();
+            HasRoomShieldMantle = false;
 
             for (int i = 0; i < collectedRelics.Count; i++)
             {
                 EmotionItemData item = collectedRelics[i];
-                if (item == null || item.behaviorModules == null) continue;
+                if (item == null) continue;
+                if (item.grantsRoomShieldMantle) HasRoomShieldMantle = true;
+                if (item.behaviorModules == null) continue;
 
                 for (int m = 0; m < item.behaviorModules.Count; m++)
                 {
@@ -119,6 +203,11 @@ namespace CosmicMythos
             if (_stats != null)
             {
                 _stats.RecalculateStats();
+            }
+
+            if (HasRoomShieldMantle && _health != null)
+            {
+                _health.SetMantleShield(true);
             }
         }
     }

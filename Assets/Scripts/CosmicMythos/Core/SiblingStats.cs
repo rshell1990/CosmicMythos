@@ -21,6 +21,12 @@ namespace CosmicMythos
         public int baseChargedMultishot = 0;
         public float baseAgility = 1.0f;       // Unified dash speed, distance, and i-frames
 
+        [Header("Run Capsule Bonuses (Pills)")]
+        public float capsulePowerBonus = 0f;
+        public float capsuleCadenceBonus = 0f;
+        public float capsuleMoveSpeedBonus = 0f;
+        public float capsuleReachBonus = 0f;
+
         // Aggregated Runtime Stats
         public float Power { get; private set; }
         public float Cadence { get; private set; }
@@ -107,6 +113,11 @@ namespace CosmicMythos
                 }
             }
 
+            flatPower += capsulePowerBonus;
+            cadence += capsuleCadenceBonus;
+            reach += capsuleReachBonus;
+            moveSpeed += capsuleMoveSpeedBonus;
+
             Power = Mathf.Max(1f, flatPower * powerMult);
             Cadence = Mathf.Max(0.25f, cadence);
             Velocity = Mathf.Max(2f, velocity);
@@ -119,6 +130,15 @@ namespace CosmicMythos
             SplitGenerations = Mathf.Clamp(splitGenerations, 0, 5); // Caps at 32 pieces (2^5)
 
             OnStatsRecalculated?.Invoke();
+        }
+
+        public void ResetCapsuleBonuses()
+        {
+            capsulePowerBonus = 0f;
+            capsuleCadenceBonus = 0f;
+            capsuleMoveSpeedBonus = 0f;
+            capsuleReachBonus = 0f;
+            RecalculateStats();
         }
 
         /// <summary>

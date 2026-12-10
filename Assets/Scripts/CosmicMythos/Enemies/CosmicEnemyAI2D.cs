@@ -8,7 +8,7 @@ namespace CosmicMythos
     [RequireComponent(typeof(CosmicHealth))]
     public class CosmicEnemyAI2D : MonoBehaviour
     {
-        public enum EnemyArchetype { VoidChaser, OrbitalCaster, RadialPulsar }
+        public enum EnemyArchetype { VoidChaser, OrbitalCaster, RadialPulsar, SolarBomber, PhaseWeaver }
         public enum AIState { PursueOrStrafe, TelegraphAttack, ExecutingAttack, Recover }
 
         [Header("Archetype & Rank")]
@@ -18,6 +18,7 @@ namespace CosmicMythos
 
         [Header("Movement & Positioning")]
         public float moveSpeed = 4.2f;
+        [HideInInspector] public float speedMultiplier = 1f;
         public float preferredRange = 7f;
         public float contactDamage = 12f;
 
@@ -33,19 +34,30 @@ namespace CosmicMythos
         private AIState _currentState = AIState.PursueOrStrafe;
         private Transform _playerTarget;
         private CosmicHealth _health;
+        private SpriteRenderer _sr;
+        private Color _baseColor = Color.white;
         private float _stateTimer;
         private int _strafeSign = 1;
         private Vector2 _lungeDirection;
         private Vector2 _knockbackVelocity;
+        private Vector3 _roomAnchor;
+        private bool _hasDetonated;
 
         private void Awake()
         {
             _health = GetComponent<CosmicHealth>();
+            _sr = GetComponentInChildren<SpriteRenderer>();
+            if (_sr != null) _baseColor = _sr.color;
             _strafeSign = Random.value > 0.5f ? 1 : -1;
+            _roomAnchor = transform.parent != null ? transform.parent.position : transform.position;
 
             if (isMiniboss)
             {
                 _health.onDeath.AddListener(OnMinibossDefeated);
+            }
+            if (archetype == EnemyArchetype.SolarBomber)
+            {
+                _health.onDeath.AddListener(DetonateSolarBomber);
             }
         }
 
@@ -54,6 +66,12 @@ namespace CosmicMythos
             GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
             if (playerObj != null) _playerTarget = playerObj.transform;
             _stateTimer = Random.Range(0.5f, attackCooldown);
+        }
+
+        public void SetBaseTint(Color tint)
+        {
+            _baseColor = tint;
+            if (_sr != null) _sr.color = tint;
         }
 
         private void Update()
@@ -66,7 +84,11 @@ namespace CosmicMythos
                 _knockbackVelocity = Vector2.Lerp(_knockbackVelocity, Vector2.zero, Time.deltaTime * 12f);
             }
 
-            Vector2 toPlayer = (Vector2)_playerTarget.position - (Vector2)transform.position;
+            Transform activeTarget = (AstralDecoy2D.ActiveDecoy != null && Vector2.Distance(transform.position, AstralDecoy2D.ActiveDecoy.position) < 12f)
+                ? AstralDecoy2D.ActiveDecoy
+                : _playerTarget;
+
+            Vector2 toPlayer = (Vector2)activeTarget.position - (Vector2)transform.position;
             float distance = toPlayer.magnitude;
             Vector2 dirToPlayer = distance > 0.01f ? toPlayer / distance : Vector2.right;
 
@@ -111,9 +133,10 @@ namespace CosmicMythos
 
         private void HandleMovement(Vector2 dirToPlayer, float distance)
         {
+            float effectiveSpeed = moveSpeed * speedMultiplier;
             if (archetype == EnemyArchetype.VoidChaser)
             {
-                transform.position += (Vector3)(dirToPlayer * (moveSpeed * Time.deltaTime));
+                transform.position += (Vector3)(dirToPlayer * (effectiveSpeed * Time.deltaTime));
             }
             else if (archetype == EnemyArchetype.OrbitalCaster)
             {
@@ -124,11 +147,25 @@ namespace CosmicMythos
                 Vector2 strafeDir = new Vector2(-dirToPlayer.y, dirToPlayer.x) * _strafeSign;
                 moveDir = (moveDir + strafeDir * 0.85f).normalized;
 
-                transform.position += (Vector3)(moveDir * (moveSpeed * Time.deltaTime));
+                transform.position += (Vector3)(moveDir * (effectiveSpeed * Time.deltaTime));
             }
             else if (archetype == EnemyArchetype.RadialPulsar)
             {
-                transform.position += (Vector3)(dirToPlayer * (moveSpeed * 0.35f * Time.deltaTime));
+                transform.position += (Vector3)(dirToPlayer * (effectiveSpeed * 0.35f * Time.deltaTime));
+            }
+            else if (archetype == EnemyArchetype.SolarBomber)
+            {
+                transform.position += (Vector3)(dirToPlayer * (effectiveSpeed * 1.22f * Time.deltaTime));
+                if (distance <= 1.15f && _currentState == AIState.PursueOrStrafe)
+                {
+                    EnterTelegraph(dirToPlayer);
+                    _stateTimer = 0.32f;
+                }
+            }
+            else if (archetype == EnemyArchetype.PhaseWeaver)
+            {
+                Vector2 drift = new Vector2(-dirToPlayer.y, dirToPlayer.x) * _strafeSign;
+                transform.position += (Vector3)(drift * (effectiveSpeed * 0.45f * Time.deltaTime));
             }
         }
 
@@ -137,10 +174,12 @@ namespace CosmicMythos
             _currentState = AIState.TelegraphAttack;
             _stateTimer = telegraphDuration;
             _lungeDirection = dirToPlayer;
+            if (_sr != null) _sr.color = new Color(1f, 0.45f, 0.35f, 1f);
         }
 
         private void ExecuteAttack(Vector2 dirToPlayer)
         {
+            if (_sr != null) _sr.color = _baseColor;
             _currentState = AIState.ExecutingAttack;
             _stateTimer = 0.35f;
 
@@ -164,14 +203,77 @@ namespace CosmicMythos
             {
                 FireRadialRing(spawnOrigin, radialOrFanCount);
             }
+            else if (archetype == EnemyArchetype.SolarBomber)
+            {
+                if (_playerTarget != null && Vector2.Distance(transform.position, _playerTarget.position) <= 1.8f)
+                {
+                    _health.TakeDamage(_health.maxHealth * 10f, ignoreIFrames: true);
+                }
+                else
+                {
+                    FireSingleShot(spawnOrigin, dirToPlayer);
+                }
+            }
+            else if (archetype == EnemyArchetype.PhaseWeaver)
+            {
+                FireFanVolley(spawnOrigin, dirToPlayer, 3, 28f);
+                BlinkAroundRoom();
+            }
         }
 
         private void FireSingleShot(Vector3 origin, Vector2 direction)
         {
-            GameObject proj = Instantiate(enemyProjectilePrefab, origin, Quaternion.identity);
+            GameObject proj = Instantiate(enemyProjectilePrefab, origin, Quaternion.identity, transform.parent);
             if (proj.TryGetComponent(out EnemyProjectile2D ep))
             {
                 ep.Initialize(direction, projectileSpeed, projectileDamage);
+            }
+        }
+
+        private void BlinkAroundRoom()
+        {
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.75f, 0.55f, 1f), 8, 4f, 0.25f, 0.22f);
+            Vector3 center = transform.parent != null ? transform.parent.position : _roomAnchor;
+            Vector3 offset = new Vector3(Random.Range(-2.9f, 2.9f), Random.Range(-1.8f, 1.8f), 0f);
+            transform.position = center + offset;
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.75f, 0.55f, 1f), 8, 4f, 0.25f, 0.22f);
+        }
+
+        private void DetonateSolarBomber()
+        {
+            if (_hasDetonated) return;
+            _hasDetonated = true;
+
+            CosmicAudioManager.Instance?.PlayExplosion();
+            CosmicVFXSpawner.Instance?.SpawnExplosionBurst(transform.position);
+            CosmicCamera2D.Instance?.Shake(0.24f, 0.16f);
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, 2.7f);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D hit = hits[i];
+                if (hit.gameObject == gameObject) continue;
+
+                if (hit.CompareTag("Player") && hit.TryGetComponent(out CosmicHealth playerHp))
+                {
+                    playerHp.TakeDamage(15f);
+                }
+                else if (hit.CompareTag("Enemy") && hit.TryGetComponent(out CosmicHealth otherEnemyHp))
+                {
+                    otherEnemyHp.TakeDamage(32f, ignoreIFrames: true);
+                }
+                else if (hit.TryGetComponent(out BreakableRock2D rock))
+                {
+                    rock.Shatter();
+                }
+                else if (hit.TryGetComponent(out BreakablePot2D pot))
+                {
+                    pot.BreakNow();
+                }
+                else if (hit.TryGetComponent(out SecretWallBarrier2D secretWall))
+                {
+                    secretWall.RevealSecretPassage();
+                }
             }
         }
 
@@ -227,7 +329,7 @@ namespace CosmicMythos
         {
             if (hymnDraftChestPrefab != null)
             {
-                Instantiate(hymnDraftChestPrefab, transform.position, Quaternion.identity);
+                Instantiate(hymnDraftChestPrefab, transform.position, Quaternion.identity, transform.parent);
             }
         }
 

@@ -31,6 +31,13 @@ namespace CosmicMythos
         [Header("Health & Soul Fire")]
         public float soulFireOnPickup = 0f;
         public float maxSoulFireBonus = 0f;
+        public bool grantsRoomShieldMantle = false;
+
+        [Header("Familiars (Orbital & Trailing Shooter)")]
+        public bool grantsOrbitalFamiliar = false;
+        public GameObject orbitalFamiliarPrefab;
+        public bool grantsShootingFamiliar = false;
+        public GameObject shootingFamiliarPrefab;
 
         [Header("Behavioral Synergy Modules")]
         public List<ProjectileBehaviorModule> behaviorModules = new List<ProjectileBehaviorModule>();

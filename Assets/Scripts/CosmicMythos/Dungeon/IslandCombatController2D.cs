@@ -24,6 +24,7 @@ namespace CosmicMythos
         public Transform[] spawnPoints;
         public int totalWaves = 1;
         public float timeBetweenWaves = 1.25f;
+        [Range(0f, 1f)] public float championSpawnChance = 0.22f;
 
         [Header("Lockdown & Clear Rewards")]
         public GameObject[] pillarBarriers;
@@ -92,6 +93,11 @@ namespace CosmicMythos
                 _floorGen.MarkRoomVisited(gridPos);
             }
 
+            if (other.TryGetComponent(out SiblingInventory inv))
+            {
+                inv.RefreshRoomShieldMantle();
+            }
+
             if (currentState == RoomState.Idle)
             {
                 StartCombatEncounter();
@@ -146,6 +152,10 @@ namespace CosmicMythos
                 if (prefab == null) continue;
 
                 GameObject enemy = Instantiate(prefab, point.position, Quaternion.identity, transform);
+                if (roomType == RoomType.Standard && Random.value <= championSpawnChance)
+                {
+                    ChampionEnemy2D.ApplyRandomChampion(enemy);
+                }
                 _activeEnemies.Add(enemy);
             }
         }
@@ -156,6 +166,7 @@ namespace CosmicMythos
             SetBarriersActive(false);
             SetBridgesActive(true);
             CosmicAudioManager.Instance?.PlayDoor();
+            CosmicRunManager.Instance?.RecordRoomCleared();
 
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             if (player != null)
@@ -168,6 +179,10 @@ namespace CosmicMythos
                 {
                     pixieHolder.OnRoomCleared();
                 }
+                if (player.TryGetComponent(out DevotionThresholdManager devMgr))
+                {
+                    devMgr.OnRoomCleared();
+                }
             }
 
             if (clearRewardPrefab != null)
@@ -175,6 +190,13 @@ namespace CosmicMythos
                 Vector3 dropPos = rewardSpawnPoint != null ? rewardSpawnPoint.position : transform.position;
                 Instantiate(clearRewardPrefab, dropPos, Quaternion.identity);
             }
+        }
+
+        public void SetCombatDoorsLocked(bool locked)
+        {
+            SetBarriersActive(locked);
+            SetBridgesActive(!locked);
+            CosmicAudioManager.Instance?.PlayDoor();
         }
 
         private void SetBarriersActive(bool active)

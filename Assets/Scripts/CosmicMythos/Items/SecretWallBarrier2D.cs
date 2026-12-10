@@ -13,6 +13,14 @@ namespace CosmicMythos
         [HideInInspector] public Vector2Int linkedSecretGridPos;
 
         private bool _isRevealed;
+        private SpriteRenderer _sr;
+        private Color _baseColor = Color.white;
+
+        private void Awake()
+        {
+            _sr = GetComponent<SpriteRenderer>();
+            if (_sr != null) _baseColor = _sr.color;
+        }
 
         private void Start()
         {
@@ -20,6 +28,13 @@ namespace CosmicMythos
             {
                 hiddenLightBridge.SetActive(false);
             }
+        }
+
+        private void Update()
+        {
+            if (_isRevealed || _sr == null) return;
+            float shimmer = 0.85f + Mathf.Sin(Time.time * 3.2f) * 0.15f;
+            _sr.color = new Color(_baseColor.r * shimmer, _baseColor.g * shimmer, Mathf.Min(1f, _baseColor.b * 1.15f), _baseColor.a);
         }
 
         public void RevealSecretPassage()

@@ -10,7 +10,7 @@ namespace CosmicMythos
     [RequireComponent(typeof(Collider2D))]
     public class ShopPedestalVending2D : MonoBehaviour
     {
-        public enum MerchandiseType { RandomAny, Relic, Pixie, EchoConsumable, ShatterSparkPack, AstralKey, SoulHeal, SoulFire }
+        public enum MerchandiseType { RandomAny, Relic, ActiveRelic, Pixie, EchoConsumable, ShatterSparkPack, AstralKey, SoulHeal, SoulFire }
 
         [Header("Vending Configuration")]
         public MerchandiseType merchandiseType = MerchandiseType.RandomAny;
@@ -20,6 +20,7 @@ namespace CosmicMythos
 
         [Header("Item Pools")]
         public List<EmotionItemData> relicPool = new List<EmotionItemData>();
+        public List<ActiveRelicData> activeRelicPool = new List<ActiveRelicData>();
         public List<PixieData> pixiePool = new List<PixieData>();
         public List<EchoConsumableData> echoPool = new List<EchoConsumableData>();
 
@@ -31,6 +32,7 @@ namespace CosmicMythos
         public GameObject soldOutVFX;
 
         private EmotionItemData _rolledRelic;
+        private ActiveRelicData _rolledActiveRelic;
         private PixieData _rolledPixie;
         private EchoConsumableData _rolledEcho;
         private MerchandiseType _resolvedType;
@@ -93,6 +95,7 @@ namespace CosmicMythos
                 MerchandiseType[] options =
                 {
                     MerchandiseType.Relic,
+                    MerchandiseType.ActiveRelic,
                     MerchandiseType.Pixie,
                     MerchandiseType.EchoConsumable,
                     MerchandiseType.ShatterSparkPack,
@@ -111,6 +114,15 @@ namespace CosmicMythos
                         _rolledRelic = relicPool[Random.Range(0, relicPool.Count)];
                         _finalPrice = baseDustPrice;
                         SetDisplay(_rolledRelic.itemName, _rolledRelic.icon, _finalPrice);
+                    }
+                    break;
+
+                case MerchandiseType.ActiveRelic:
+                    if (activeRelicPool.Count > 0)
+                    {
+                        _rolledActiveRelic = activeRelicPool[Random.Range(0, activeRelicPool.Count)];
+                        _finalPrice = baseDustPrice;
+                        SetDisplay(_rolledActiveRelic.relicName, _rolledActiveRelic.icon, _finalPrice);
                     }
                     break;
 
@@ -156,12 +168,14 @@ namespace CosmicMythos
 
         private void SetDisplay(string itemTitle, Sprite icon, int price)
         {
-            if (worldNameText != null) worldNameText.text = itemTitle;
+            bool blind = FloorCurseManager.IsBlindCurseActive;
+            if (worldNameText != null) worldNameText.text = blind ? "???" : itemTitle;
             if (worldPriceText != null) worldPriceText.text = $"{price} Dust";
             if (displayIconRenderer != null)
             {
                 displayIconRenderer.sprite = icon;
                 displayIconRenderer.enabled = icon != null;
+                displayIconRenderer.color = blind ? new Color(0.18f, 0.14f, 0.25f, 1f) : Color.white;
             }
         }
 
@@ -180,6 +194,14 @@ namespace CosmicMythos
                     if (_rolledRelic != null && _playerObj.TryGetComponent(out SiblingInventory inv))
                     {
                         inv.AddRelic(_rolledRelic);
+                        granted = true;
+                    }
+                    break;
+
+                case MerchandiseType.ActiveRelic:
+                    if (_rolledActiveRelic != null && _playerObj.TryGetComponent(out ActiveRelicHolder activeHolder))
+                    {
+                        activeHolder.EquipActiveRelic(_rolledActiveRelic, transform.position);
                         granted = true;
                     }
                     break;

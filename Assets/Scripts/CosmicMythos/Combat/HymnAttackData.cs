@@ -29,6 +29,10 @@ namespace CosmicMythos
         public int maxCharges = 0;
         public float chargeRechargeTime = 1.5f;
 
+        [Header("Cast Style & Visuals")]
+        public HymnCastStyle castStyle = HymnCastStyle.Projectiles;
+        public Color beamTint = new Color(1f, 0.86f, 0.32f, 0.92f);
+
         [Header("2D Projectile Prefab")]
         public GameObject projectilePrefab;
     }

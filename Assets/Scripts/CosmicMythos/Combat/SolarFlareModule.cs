@@ -23,6 +23,7 @@ namespace CosmicMythos
                 if (hit.CompareTag("Enemy") && hit.TryGetComponent(out CosmicHealth enemyHealth))
                 {
                     enemyHealth.TakeDamage(burnDamage);
+                    CosmicStatusEffects2D.ApplyBurn(hit.gameObject, Mathf.Max(2f, burnDamage * 0.45f), 3.0f);
                 }
             }
         }

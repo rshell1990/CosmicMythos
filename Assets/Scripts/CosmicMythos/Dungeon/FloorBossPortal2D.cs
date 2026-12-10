@@ -13,6 +13,10 @@ namespace CosmicMythos
         public GameObject bossRelicPedestalPrefab;
         public GameObject ascensionPortalPrefab;
 
+        [Header("Optional God Pact Shrine (Devil/Angel Deal)")]
+        public GameObject godShrineDealPrefab;
+        [Range(0f, 1f)] public float basePactChance = 0.55f;
+
         [Header("Meta-Currency Drop")]
         public int starlightReward = 15;
 
@@ -30,17 +34,31 @@ namespace CosmicMythos
 
             if (hymnDraftChestPrefab != null)
             {
-                Instantiate(hymnDraftChestPrefab, center + Vector3.left * 2.5f, Quaternion.identity);
+                Instantiate(hymnDraftChestPrefab, center + Vector3.left * 2.5f, Quaternion.identity, transform.parent);
             }
 
             if (bossRelicPedestalPrefab != null)
             {
-                Instantiate(bossRelicPedestalPrefab, center + Vector3.right * 2.5f, Quaternion.identity);
+                Instantiate(bossRelicPedestalPrefab, center + Vector3.right * 2.5f, Quaternion.identity, transform.parent);
             }
 
             if (ascensionPortalPrefab != null)
             {
-                Instantiate(ascensionPortalPrefab, center + Vector3.up * 3f, Quaternion.identity);
+                Instantiate(ascensionPortalPrefab, center + Vector3.up * 3f, Quaternion.identity, transform.parent);
+            }
+
+            if (godShrineDealPrefab != null)
+            {
+                float chance = basePactChance;
+                GameObject player = GameObject.FindGameObjectWithTag("Player");
+                if (player != null && player.TryGetComponent(out CosmicHealth hp) && hp.soulFire > 0f)
+                {
+                    chance = 1f;
+                }
+                if (Random.value <= chance)
+                {
+                    Instantiate(godShrineDealPrefab, center + Vector3.down * 2.1f, Quaternion.identity, transform.parent);
+                }
             }
 
             if (CosmicRunManager.Instance != null)

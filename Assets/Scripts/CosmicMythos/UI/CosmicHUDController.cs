@@ -19,12 +19,14 @@ namespace CosmicMythos
         public EchoHolder playerEchoHolder;
         public ActiveRelicHolder playerActiveRelic;
         public PixieHolder playerPixieHolder;
+        public SiblingSignaturePassive playerSignature;
         public SiblingStats playerStats;
 
         [Header("Health & Floor Banner")]
         public Slider healthSlider;
         public TextMeshProUGUI healthText;
         public TextMeshProUGUI chapterTitleText;
+        public TextMeshProUGUI runTimerText;
 
         [Header("Soul Fire Health Window")]
         public GameObject soulFireWindowRoot;
@@ -59,6 +61,7 @@ namespace CosmicMythos
         public Image activeRelicIconImage;
         public TextMeshProUGUI activeRelicChargeText;
         public TextMeshProUGUI pixieStatusText;
+        public TextMeshProUGUI signatureStatusText;
 
         [Header("5-God Devotion Readouts (Top-Right)")]
         public TextMeshProUGUI lifeDevotionText;
@@ -68,8 +71,14 @@ namespace CosmicMythos
         public TextMeshProUGUI dreamsDevotionText;
         public bool hideZeroDevotion = false;
 
+        [Header("Screen Damage Feedback")]
+        public Image hitFlashOverlay;
+
         private readonly List<GameObject> _spawnedDeckSlots = new List<GameObject>();
         private int _lastRelicCount = -1;
+        private float _lastKnownHp = -1f;
+        private float _lastKnownSoulFire = -1f;
+        private Color _hitFlashColor = new Color(0.95f, 0.15f, 0.22f, 0f);
 
         private void Start()
         {
@@ -88,8 +97,11 @@ namespace CosmicMythos
             UpdateEchoSlot();
             UpdateActiveRelicSlot();
             UpdatePixieStatus();
+            UpdateSignatureStatus();
             UpdateDevotionCounters();
             UpdateHymnDeckBar();
+            UpdateRunTimer();
+            UpdateHitFlash();
 
             if (playerInventory != null && playerInventory.collectedRelics.Count != _lastRelicCount)
             {
@@ -110,6 +122,12 @@ namespace CosmicMythos
             {
                 healthText.text = $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
             }
+
+            if (_lastKnownHp >= 0f && current < _lastKnownHp - 0.01f)
+            {
+                TriggerHitFlash(new Color(0.95f, 0.18f, 0.24f, 0.28f));
+            }
+            _lastKnownHp = current;
         }
 
         public void UpdateSoulFireUI(float current, float max)
@@ -127,8 +145,29 @@ namespace CosmicMythos
 
             if (soulFireText != null)
             {
-                soulFireText.text = $"Soul Fire: {Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
+                string shieldTag = (playerHealth != null && playerHealth.mantleShieldActive) ? " [SHIELD]" : string.Empty;
+                soulFireText.text = $"Soul Fire: {Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}{shieldTag}";
             }
+
+            if (_lastKnownSoulFire >= 0f && current < _lastKnownSoulFire - 0.01f)
+            {
+                TriggerHitFlash(new Color(0.38f, 0.72f, 1f, 0.26f));
+            }
+            _lastKnownSoulFire = current;
+        }
+
+        private void TriggerHitFlash(Color c)
+        {
+            if (hitFlashOverlay == null) return;
+            _hitFlashColor = c;
+            hitFlashOverlay.color = _hitFlashColor;
+        }
+
+        private void UpdateHitFlash()
+        {
+            if (hitFlashOverlay == null || _hitFlashColor.a <= 0f) return;
+            _hitFlashColor.a = Mathf.MoveTowards(_hitFlashColor.a, 0f, Time.unscaledDeltaTime * 1.6f);
+            hitFlashOverlay.color = _hitFlashColor;
         }
 
         public void SetChapterBanner(string chapterTitle)
@@ -148,11 +187,25 @@ namespace CosmicMythos
         {
             if (playerEchoHolder == null) return;
 
-            if (playerEchoHolder.heldEcho != null)
+            if (playerEchoHolder.HasCapsule)
+            {
+                AstralCapsuleSystem sys = AstralCapsuleSystem.GetOrEnsureInstance();
+                if (echoIconImage != null)
+                {
+                    echoIconImage.enabled = true;
+                    echoIconImage.color = sys.GetColorSwatch(playerEchoHolder.heldCapsuleColor);
+                }
+                if (echoNameText != null)
+                {
+                    echoNameText.text = $"[{playerEchoHolder.activateKey}] {sys.GetDisplayName(playerEchoHolder.heldCapsuleColor)}";
+                }
+            }
+            else if (playerEchoHolder.heldEcho != null)
             {
                 if (echoIconImage != null)
                 {
                     echoIconImage.enabled = playerEchoHolder.heldEcho.icon != null;
+                    echoIconImage.color = Color.white;
                     echoIconImage.sprite = playerEchoHolder.heldEcho.icon;
                 }
                 if (echoNameText != null)
@@ -162,7 +215,11 @@ namespace CosmicMythos
             }
             else
             {
-                if (echoIconImage != null) echoIconImage.enabled = false;
+                if (echoIconImage != null)
+                {
+                    echoIconImage.enabled = false;
+                    echoIconImage.color = Color.white;
+                }
                 if (echoNameText != null) echoNameText.text = "1-Use Echo";
             }
         }
@@ -208,6 +265,22 @@ namespace CosmicMythos
             {
                 pixieStatusText.text = "Pixie: None";
             }
+        }
+
+        private void UpdateSignatureStatus()
+        {
+            if (signatureStatusText == null || playerSignature == null) return;
+            signatureStatusText.text = playerSignature.GetHudStatusText();
+        }
+
+        private void UpdateRunTimer()
+        {
+            if (runTimerText == null) return;
+            CosmicRunManager mgr = CosmicRunManager.Instance;
+            if (mgr == null) return;
+
+            string seedTag = mgr.floorGenerator != null ? $"  |  Seed: COSM-{mgr.floorGenerator.ActiveRunSeed}" : "";
+            runTimerText.text = $"{mgr.GetFormattedRunTime()}  |  Rooms: {mgr.roomsCleared}{seedTag}";
         }
 
         private void UpdateDevotionCounters()

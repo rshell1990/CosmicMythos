@@ -72,6 +72,29 @@ namespace CosmicMythos
             }
         }
 
+        public void SetCustomSeed(string rawSeed)
+        {
+            if (string.IsNullOrWhiteSpace(rawSeed))
+            {
+                seed = 0;
+                return;
+            }
+
+            string trimmed = rawSeed.Trim().Replace("COSM-", "");
+            if (int.TryParse(trimmed, out int numeric))
+            {
+                seed = Mathf.Abs(numeric);
+                return;
+            }
+
+            int hash = 17;
+            for (int i = 0; i < trimmed.Length; i++)
+            {
+                hash = hash * 31 + trimmed[i];
+            }
+            seed = Mathf.Abs(hash) % 900000 + 100000;
+        }
+
         public void ResetGodRotation()
         {
             ActiveRunSeed = seed != 0 ? seed : UnityEngine.Random.Range(100000, 999999);
@@ -316,6 +339,11 @@ namespace CosmicMythos
                     node.instance = Instantiate(prefab, worldPos, Quaternion.identity, transform);
                     node.instance.name = $"Floor{currentFloor}_{activeGodTheme}_{node.type}_{node.gridPos.x}_{node.gridPos.y}";
 
+                    if (node.instance.TryGetComponent(out SpriteRenderer floorSr))
+                    {
+                        floorSr.color = GetThemeFloorTint(activeGodTheme);
+                    }
+
                     if (node.instance.TryGetComponent(out IslandCombatController2D combat))
                     {
                         combat.roomType = node.type;
@@ -411,6 +439,19 @@ namespace CosmicMythos
 
             if (target.instance.TryGetComponent(out IslandCombatController2D targetCombat))
                 targetCombat.RegisterBridge(bridge);
+        }
+
+        private static Color GetThemeFloorTint(GodAspect god)
+        {
+            switch (god)
+            {
+                case GodAspect.Life: return new Color(1f, 0.84f, 0.82f, 1f);
+                case GodAspect.Death: return new Color(0.84f, 0.88f, 1f, 1f);
+                case GodAspect.Elements: return new Color(0.84f, 1f, 0.88f, 1f);
+                case GodAspect.Fate: return new Color(1f, 0.94f, 0.78f, 1f);
+                case GodAspect.Dreams: return new Color(0.94f, 0.82f, 1f, 1f);
+                default: return Color.white;
+            }
         }
 
         private GameObject GetPrefabForNode(GodThemePrefabs theme, RoomType type)

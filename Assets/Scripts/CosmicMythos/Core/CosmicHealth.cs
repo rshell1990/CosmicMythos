@@ -20,9 +20,10 @@ namespace CosmicMythos
         public float startingSoulFire = 0f;
         public float soulFire = 0f;
 
-        [Header("Invulnerability (I-Frames)")]
+        [Header("Invulnerability (I-Frames & Room Shield)")]
         public float invulnerabilityDuration = 0.75f;
         public bool isInvulnerable = false;
+        public bool mantleShieldActive = false;
 
         [Header("2D Visual Feedback")]
         public SpriteRenderer targetSpriteRenderer;
@@ -107,6 +108,16 @@ namespace CosmicMythos
             if (_isDead || amount <= 0f) return;
             if (isInvulnerable && !ignoreIFrames) return;
 
+            if (isPlayer && mantleShieldActive && !ignoreIFrames)
+            {
+                mantleShieldActive = false;
+                GrantTemporaryInvulnerability(0.85f);
+                onSoulFireChanged?.Invoke(soulFire, maxSoulFire);
+                CosmicAudioManager.Instance?.PlaySoulFire();
+                CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.75f, 0.96f, 1f), 14, 5.2f, 0.35f, 0.3f);
+                return;
+            }
+
             float remainingDamage = amount;
             if (!bypassSoulFire && soulFire > 0f)
             {
@@ -160,6 +171,15 @@ namespace CosmicMythos
             onHealthChanged?.Invoke(currentHealth, maxHealth);
         }
 
+        public void SetBaseTint(Color tint)
+        {
+            _originalColor = tint;
+            if (targetSpriteRenderer != null)
+            {
+                targetSpriteRenderer.color = tint;
+            }
+        }
+
         /// <summary>
         /// Grants Soul Fire (shielding health absorbed before base health). Returns true if any was added.
         /// </summary>
@@ -189,12 +209,20 @@ namespace CosmicMythos
             onHealthChanged?.Invoke(currentHealth, maxHealth);
         }
 
+        public void SetMantleShield(bool active)
+        {
+            if (mantleShieldActive == active) return;
+            mantleShieldActive = active;
+            onSoulFireChanged?.Invoke(soulFire, maxSoulFire);
+        }
+
         public void ResetHealthForNewRun()
         {
             _isDead = false;
             _iFrameTimer = 0f;
             _temporaryInvulnTimer = 0f;
             isInvulnerable = false;
+            mantleShieldActive = false;
             currentHealth = maxHealth;
             soulFire = Mathf.Clamp(startingSoulFire, 0f, maxSoulFire);
             if (targetSpriteRenderer != null) targetSpriteRenderer.color = _originalColor;

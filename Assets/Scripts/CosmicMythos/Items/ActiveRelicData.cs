@@ -10,7 +10,8 @@ namespace CosmicMythos
         SymphonyOfDestruction, // Deals room-wide elemental damage around player
         MothersEmbraceHeal,    // Restores HP and grants temporary invulnerability
         VoidBlink,             // Blinks forward along aim direction and bursts on arrival
-        ShatterVolley          // Deals close-range radial shatter burst
+        ShatterVolley,         // Deals close-range radial shatter burst
+        EternalDiceReroll      // Isaac D6: rerolls Relic & Shop pedestals in the current chamber
     }
 
     [CreateAssetMenu(fileName = "NewActiveRelic", menuName = "Cosmos/Active Relic")]

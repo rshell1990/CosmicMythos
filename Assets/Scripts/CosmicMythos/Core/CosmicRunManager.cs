@@ -28,6 +28,11 @@ namespace CosmicMythos
         public int currentFloor = 1;
         public float quickRestartHoldDuration = 0.65f;
 
+        [Header("Run Telemetry")]
+        public float runElapsedSeconds = 0f;
+        public int roomsCleared = 0;
+        public int enemiesDefeated = 0;
+
         [Header("Persistent Meta-Progression")]
         public int savedStarlight = 0;
         public int currentRunStarlightEarned = 0;
@@ -59,6 +64,11 @@ namespace CosmicMythos
 
         private void Update()
         {
+            if (Time.timeScale > 0f && playerObject != null && playerObject.activeInHierarchy)
+            {
+                runElapsedSeconds += Time.deltaTime;
+            }
+
             if (Input.GetKey(KeyCode.Backspace))
             {
                 _restartHoldTimer += Time.unscaledDeltaTime;
@@ -79,11 +89,15 @@ namespace CosmicMythos
             Time.timeScale = 1f;
             currentFloor = 1;
             currentRunStarlightEarned = 0;
+            runElapsedSeconds = 0f;
+            roomsCleared = 0;
+            enemiesDefeated = 0;
 
             if (pillarHubUI != null) pillarHubUI.SetActive(false);
             if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
 
             ResetPlayerForNewRun();
+            CleanupFloorScopedObjects();
 
             if (floorGenerator != null)
             {
@@ -104,6 +118,7 @@ namespace CosmicMythos
             }
 
             currentFloor++;
+            CleanupFloorScopedObjects();
 
             if (floorGenerator != null)
             {
@@ -112,6 +127,15 @@ namespace CosmicMythos
 
             TeleportPlayerToStartIsland();
             UpdateFloorBanner();
+        }
+
+        public void RecordRoomCleared() => roomsCleared++;
+        public void RecordEnemyDefeated() => enemiesDefeated++;
+
+        public string GetFormattedRunTime()
+        {
+            int totalSec = Mathf.FloorToInt(runElapsedSeconds);
+            return $"{totalSec / 60:00}:{totalSec % 60:00}";
         }
 
         public void AddStarlight(int amount)
@@ -154,8 +178,11 @@ namespace CosmicMythos
             if (playerObject.TryGetComponent(out RunCurrencyWallet wallet)) wallet.ResetForNewRun(startDust, 1, startSparks);
             if (playerObject.TryGetComponent(out SiblingInventory inv)) inv.ResetForNewRun();
             if (playerObject.TryGetComponent(out PixieHolder pixie)) pixie.ResetForNewRun();
-            if (playerObject.TryGetComponent(out EchoHolder echo)) echo.heldEcho = null;
+            if (playerObject.TryGetComponent(out EchoHolder echo)) echo.ClearSlotForNewRun();
+            if (playerObject.TryGetComponent(out SiblingStats statsCleanup)) statsCleanup.ResetCapsuleBonuses();
+            if (AstralCapsuleSystem.Instance != null) AstralCapsuleSystem.Instance.ResetTableForNewRun();
             if (playerObject.TryGetComponent(out DevotionThresholdManager devMgr)) devMgr.ResetForNewRun();
+            if (playerObject.TryGetComponent(out SynergyDetector syn)) syn.ResetForNewRun();
 
             float bonusHp = StarlightMetaProgression.GetBonusMaxHealth();
             float bonusSf = StarlightMetaProgression.GetBonusStartingSoulFire();
@@ -221,6 +248,11 @@ namespace CosmicMythos
                 {
                     sr.color = selectedCharacter.characterTint;
                 }
+
+                if (playerObject.TryGetComponent(out SiblingSignaturePassive sig))
+                {
+                    sig.ResetForAspect(selectedCharacter.aspect);
+                }
             }
             else
             {
@@ -269,11 +301,22 @@ namespace CosmicMythos
                 hudController.SetChapterBanner(title);
             }
 
+            if (FloorCurseManager.Instance != null)
+            {
+                FloorCurseManager.Instance.RollCurseForFloor(currentFloor);
+            }
+
             if (CosmicModalUIController.Instance != null)
             {
                 string subtitle = currentFloor % 2 == 0
                     ? "The Cosmic Forge has awakened in the Shop!"
                     : $"Aspect of {floorGenerator.activeGodTheme}";
+
+                if (FloorCurseManager.Instance != null && FloorCurseManager.Instance.activeCurse != FloorCurseType.None)
+                {
+                    subtitle = FloorCurseManager.Instance.GetCurseBannerLabel();
+                }
+
                 CosmicModalUIController.Instance.ShowPickupBanner(title, subtitle);
             }
         }
@@ -297,6 +340,41 @@ namespace CosmicMythos
                 return;
             }
             if (runSummaryPanel != null) runSummaryPanel.SetActive(true);
+        }
+
+        private void CleanupFloorScopedObjects()
+        {
+            BossHealthBarUI.Instance?.ForceHide();
+            DestroyAll<FloorPortalTrigger2D>();
+            DestroyAll<StarNodeTether2D>();
+            DestroyAll<CosmicProjectile2D>();
+            DestroyAll<EnemyProjectile2D>();
+            DestroyAll<GodShrineDeal2D>();
+            DestroyAll<HymnDraftChest2D>();
+            DestroyAll<RelicWorldPickup2D>();
+            DestroyAll<CurrencyWorldPickup2D>();
+            DestroyAll<HealthPickup2D>();
+            DestroyAll<SoulFirePickup2D>();
+            DestroyAll<EchoWorldPickup2D>();
+            DestroyAll<PixiePickup2D>();
+            DestroyAll<ActiveRelicWorldPickup2D>();
+            DestroyAll<CosmicChest2D>();
+            DestroyAll<ChallengeShrine2D>();
+            DestroyAll<FortuneAltar2D>();
+            DestroyAll<SoulBrazier2D>();
+            DestroyAll<CapsuleWorldPickup2D>();
+        }
+
+        private static void DestroyAll<T>() where T : Component
+        {
+            T[] instances = FindObjectsByType<T>(FindObjectsSortMode.None);
+            for (int i = 0; i < instances.Length; i++)
+            {
+                if (instances[i] != null)
+                {
+                    Destroy(instances[i].gameObject);
+                }
+            }
         }
     }
 }

@@ -103,6 +103,8 @@ namespace CosmicMythos
                         _health.Heal(relic.effectPower);
                         _health.GrantTemporaryInvulnerability(2.0f);
                     }
+                    CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.55f, 1f, 0.72f), 14, 4.5f, 0.4f, 0.3f);
+                    CosmicAudioManager.Instance?.PlaySoulFire();
                     break;
 
                 case ActiveRelicEffect.VoidBlink:
@@ -111,6 +113,13 @@ namespace CosmicMythos
 
                 case ActiveRelicEffect.ShatterVolley:
                     DamageAllEnemiesInRadius2D(transform.position, relic.effectRadius, scaledDamage * 0.8f);
+                    CosmicVFXSpawner.Instance?.SpawnExplosionBurst(transform.position);
+                    CosmicAudioManager.Instance?.PlayExplosion();
+                    CosmicCamera2D.Instance?.Shake(0.28f, 0.2f);
+                    break;
+
+                case ActiveRelicEffect.EternalDiceReroll:
+                    RerollNearbyPedestals2D();
                     break;
             }
         }
@@ -118,6 +127,20 @@ namespace CosmicMythos
         private void FirePillarBeam2D(Vector2 direction, float damage, float length)
         {
             Vector2 dir = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.right;
+            Vector3 start = transform.position + (Vector3)(dir * 0.45f);
+            Vector3 end = start + (Vector3)(dir * length);
+
+            CosmicBeamEffect2D.SpawnBeam(
+                start,
+                end,
+                new Color(1f, 0.82f, 0.25f, 0.92f),
+                new Color(1f, 0.98f, 0.88f, 1f),
+                0.95f,
+                0.38f
+            );
+            CosmicAudioManager.Instance?.PlayExplosion();
+            CosmicCamera2D.Instance?.Shake(0.32f, 0.22f);
+
             RaycastHit2D[] hits = Physics2D.CircleCastAll(transform.position, 1.1f, dir, length);
             for (int i = 0; i < hits.Length; i++)
             {
@@ -125,18 +148,24 @@ namespace CosmicMythos
                 if (col != null && col.CompareTag("Enemy") && col.TryGetComponent(out CosmicHealth enemyHealth))
                 {
                     enemyHealth.TakeDamage(damage);
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(col.transform.position, new Color(1f, 0.9f, 0.35f));
                 }
             }
         }
 
         private void DamageAllEnemiesInRadius2D(Vector2 center, float radius, float damage)
         {
+            CosmicVFXSpawner.Instance?.SpawnBurst(center, new Color(0.55f, 0.92f, 1f), 22, 7.5f, 0.45f, 0.36f);
+            CosmicAudioManager.Instance?.PlayExplosion();
+            CosmicCamera2D.Instance?.Shake(0.34f, 0.24f);
+
             Collider2D[] hits = Physics2D.OverlapCircleAll(center, radius);
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i].CompareTag("Enemy") && hits[i].TryGetComponent(out CosmicHealth enemyHealth))
                 {
                     enemyHealth.TakeDamage(damage);
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(hits[i].transform.position, Color.cyan);
                 }
             }
         }
@@ -144,13 +173,50 @@ namespace CosmicMythos
         private void PerformVoidBlink2D(Vector2 direction, float distance, float arrivalDamage)
         {
             Vector2 dir = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.right;
-            Vector2 targetPos = (Vector2)transform.position + dir * distance;
+            Vector2 startPos = transform.position;
+            CosmicVFXSpawner.Instance?.SpawnBurst(startPos, new Color(0.75f, 0.45f, 1f), 12, 4.5f, 0.3f, 0.25f);
+
+            Vector2 targetPos = startPos + dir * distance;
 
             if (_rb != null) _rb.position = targetPos;
             else transform.position = targetPos;
 
+            CosmicAudioManager.Instance?.PlayDash();
             if (_health != null) _health.GrantTemporaryInvulnerability(0.4f);
             DamageAllEnemiesInRadius2D(targetPos, 4f, arrivalDamage);
+        }
+
+        private void RerollNearbyPedestals2D()
+        {
+            const float radius = 16f;
+            int rerolled = 0;
+
+            RelicWorldPickup2D[] relics = FindObjectsByType<RelicWorldPickup2D>(FindObjectsSortMode.None);
+            for (int i = 0; i < relics.Length; i++)
+            {
+                if (Vector2.Distance(transform.position, relics[i].transform.position) <= radius)
+                {
+                    relics[i].RerollRelic();
+                    rerolled++;
+                }
+            }
+
+            ShopPedestalVending2D[] shopStalls = FindObjectsByType<ShopPedestalVending2D>(FindObjectsSortMode.None);
+            for (int i = 0; i < shopStalls.Length; i++)
+            {
+                if (Vector2.Distance(transform.position, shopStalls[i].transform.position) <= radius)
+                {
+                    shopStalls[i].StockPedestal();
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(shopStalls[i].transform.position, Color.cyan);
+                    rerolled++;
+                }
+            }
+
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                "Die of the Mother",
+                rerolled > 0 ? $"Rerolled {rerolled} pedestal(s) in the chamber!" : "No pedestals nearby to reroll."
+            );
         }
     }
 }

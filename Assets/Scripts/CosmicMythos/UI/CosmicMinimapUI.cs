@@ -10,11 +10,18 @@ namespace CosmicMythos
     /// </summary>
     public class CosmicMinimapUI : MonoBehaviour
     {
+        public static CosmicMinimapUI Instance { get; private set; }
+
         [Header("References")]
         public CosmicFloorGenerator2D floorGenerator;
         public RectTransform mapContainer;
         public GameObject roomTilePrefab;
         public GameObject bridgeLinePrefab;
+
+        [Header("Expand Toggle (M Key)")]
+        public KeyCode toggleExpandKey = KeyCode.M;
+        public float expandedScale = 1.85f;
+        public Vector2 expandedAnchoredPos = new Vector2(0f, 0f);
 
         [Header("Layout & Colors")]
         public float cellSpacing = 22f;
@@ -33,6 +40,57 @@ namespace CosmicMythos
 
         private readonly Dictionary<Vector2Int, Image> _spawnedTiles = new Dictionary<Vector2Int, Image>();
         private readonly List<(Vector2Int a, Vector2Int b, Image line)> _spawnedBridges = new List<(Vector2Int, Vector2Int, Image)>();
+        private bool _isExpanded;
+        private bool _curseHideUnvisited;
+        private Vector2 _compactAnchoredPos;
+        private Vector2 _compactAnchorMin;
+        private Vector2 _compactAnchorMax;
+
+        private void Awake()
+        {
+            Instance = this;
+            if (mapContainer != null)
+            {
+                _compactAnchoredPos = mapContainer.anchoredPosition;
+                _compactAnchorMin = mapContainer.anchorMin;
+                _compactAnchorMax = mapContainer.anchorMax;
+            }
+        }
+
+        private void Update()
+        {
+            if (Time.timeScale > 0f && Input.GetKeyDown(toggleExpandKey))
+            {
+                ToggleExpand();
+            }
+        }
+
+        public void ToggleExpand()
+        {
+            if (mapContainer == null) return;
+            _isExpanded = !_isExpanded;
+
+            if (_isExpanded)
+            {
+                mapContainer.anchorMin = new Vector2(0.5f, 0.5f);
+                mapContainer.anchorMax = new Vector2(0.5f, 0.5f);
+                mapContainer.anchoredPosition = expandedAnchoredPos;
+                mapContainer.localScale = Vector3.one * expandedScale;
+            }
+            else
+            {
+                mapContainer.anchorMin = _compactAnchorMin;
+                mapContainer.anchorMax = _compactAnchorMax;
+                mapContainer.anchoredPosition = _compactAnchoredPos;
+                mapContainer.localScale = Vector3.one;
+            }
+        }
+
+        public void SetCurseHideUnvisited(bool hide)
+        {
+            _curseHideUnvisited = hide;
+            RefreshTileStates();
+        }
 
         private void OnEnable()
         {
@@ -156,12 +214,16 @@ namespace CosmicMythos
                 if (!floorGenerator.Grid.TryGetValue(kvp.Key, out CosmicFloorGenerator2D.RoomNode node)) continue;
 
                 Image img = kvp.Value;
-                img.enabled = node.revealed;
+                bool visible = _curseHideUnvisited
+                    ? (kvp.Key == floorGenerator.CurrentPlayerGridPos || node.visited)
+                    : node.revealed;
+
+                img.enabled = visible;
 
                 TextMeshProUGUI badge = img.GetComponentInChildren<TextMeshProUGUI>(true);
-                if (badge != null) badge.enabled = node.revealed;
+                if (badge != null) badge.enabled = visible && !_curseHideUnvisited;
 
-                if (!node.revealed) continue;
+                if (!visible) continue;
 
                 if (kvp.Key == floorGenerator.CurrentPlayerGridPos)
                 {

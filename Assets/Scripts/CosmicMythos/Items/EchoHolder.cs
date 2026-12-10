@@ -7,9 +7,14 @@ namespace CosmicMythos
     /// </summary>
     public class EchoHolder : MonoBehaviour
     {
-        [Header("Held 1-Use Echo Slot")]
+        [Header("Held 1-Use Consumable Slot (Echo or Capsule)")]
         public EchoConsumableData heldEcho;
+        public int heldCapsuleColor = -1;
+        public GameObject echoDropPrefab;
+        public GameObject capsuleDropPrefab;
         public KeyCode activateKey = KeyCode.Tab;
+
+        public bool HasCapsule => heldCapsuleColor >= 0;
 
         private CosmicHealth _health;
         private HymnDeckController _deck;
@@ -26,29 +31,83 @@ namespace CosmicMythos
 
         private void Update()
         {
-            if (heldEcho != null && Time.timeScale > 0f && Input.GetKeyDown(activateKey))
+            if (Time.timeScale <= 0f || !Input.GetKeyDown(activateKey)) return;
+
+            if (heldCapsuleColor >= 0)
+            {
+                UseHeldCapsule();
+            }
+            else if (heldEcho != null)
             {
                 UseHeldEcho();
             }
+        }
+
+        public void ClearSlotForNewRun()
+        {
+            heldEcho = null;
+            heldCapsuleColor = -1;
         }
 
         public bool PickupEcho(EchoConsumableData newEcho, GameObject dropPrefabOnSwap = null)
         {
             if (newEcho == null) return false;
 
-            if (heldEcho != null && dropPrefabOnSwap != null)
-            {
-                GameObject dropped = Instantiate(dropPrefabOnSwap, transform.position, Quaternion.identity);
-                if (dropped.TryGetComponent(out EchoWorldPickup2D pickup))
-                {
-                    pickup.echoData = heldEcho;
-                    pickup.StartCooldown(1.0f);
-                }
-            }
-
+            DropPreviousConsumable(dropPrefabOnSwap);
             heldEcho = newEcho;
+            heldCapsuleColor = -1;
             CosmicModalUIController.Instance?.ShowPickupBanner(newEcho.echoName, newEcho.loreEffectText);
             return true;
+        }
+
+        public bool PickupCapsule(int colorIndex, GameObject dropPrefabOnSwap = null)
+        {
+            if (colorIndex < 0) return false;
+
+            DropPreviousConsumable(dropPrefabOnSwap);
+            heldEcho = null;
+            heldCapsuleColor = colorIndex;
+            string name = AstralCapsuleSystem.GetOrEnsureInstance().GetDisplayName(colorIndex);
+            CosmicModalUIController.Instance?.ShowPickupBanner(name, $"Press [{activateKey}] to consume.");
+            return true;
+        }
+
+        private void DropPreviousConsumable(GameObject fallbackSwapPrefab)
+        {
+            if (heldEcho != null)
+            {
+                GameObject prefab = echoDropPrefab != null ? echoDropPrefab : fallbackSwapPrefab;
+                if (prefab != null)
+                {
+                    GameObject dropped = Instantiate(prefab, transform.position, Quaternion.identity);
+                    if (dropped.TryGetComponent(out EchoWorldPickup2D pickup))
+                    {
+                        pickup.echoData = heldEcho;
+                        pickup.StartCooldown(1.0f);
+                    }
+                }
+            }
+            else if (heldCapsuleColor >= 0)
+            {
+                GameObject prefab = capsuleDropPrefab != null ? capsuleDropPrefab : fallbackSwapPrefab;
+                if (prefab != null)
+                {
+                    GameObject dropped = Instantiate(prefab, transform.position, Quaternion.identity);
+                    if (dropped.TryGetComponent(out CapsuleWorldPickup2D capsule))
+                    {
+                        capsule.SetColorIndex(heldCapsuleColor);
+                        capsule.StartCooldown(1.0f);
+                    }
+                }
+            }
+        }
+
+        public void UseHeldCapsule()
+        {
+            if (heldCapsuleColor < 0) return;
+            int idx = heldCapsuleColor;
+            heldCapsuleColor = -1;
+            AstralCapsuleSystem.GetOrEnsureInstance().ConsumeCapsule(idx, gameObject);
         }
 
         public void UseHeldEcho()
@@ -83,6 +142,10 @@ namespace CosmicMythos
 
                 case EchoEffectType.EchoOfSoulFire:
                     if (_health != null) _health.AddSoulFire(active.numericValue);
+                    break;
+
+                case EchoEffectType.EchoOfPerthro:
+                    RerollRoomPedestals2D();
                     break;
             }
         }
@@ -123,6 +186,39 @@ namespace CosmicMythos
                 Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
                 Instantiate(starPrefab, (Vector2)transform.position + offset, Quaternion.identity);
             }
+        }
+
+        private void RerollRoomPedestals2D()
+        {
+            const float roomRange = 16f;
+            int rerolledCount = 0;
+
+            RelicWorldPickup2D[] relics = FindObjectsByType<RelicWorldPickup2D>(FindObjectsSortMode.None);
+            for (int i = 0; i < relics.Length; i++)
+            {
+                if (Vector2.Distance(transform.position, relics[i].transform.position) <= roomRange)
+                {
+                    relics[i].RerollRelic();
+                    rerolledCount++;
+                }
+            }
+
+            ShopPedestalVending2D[] shopPedestals = FindObjectsByType<ShopPedestalVending2D>(FindObjectsSortMode.None);
+            for (int i = 0; i < shopPedestals.Length; i++)
+            {
+                if (Vector2.Distance(transform.position, shopPedestals[i].transform.position) <= roomRange)
+                {
+                    shopPedestals[i].StockPedestal();
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(shopPedestals[i].transform.position, Color.cyan);
+                    rerolledCount++;
+                }
+            }
+
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                "Echo of the Fracture",
+                rerolledCount > 0 ? $"Rerolled {rerolledCount} pedestal(s) in the chamber." : "No pedestals nearby to reroll."
+            );
         }
     }
 }

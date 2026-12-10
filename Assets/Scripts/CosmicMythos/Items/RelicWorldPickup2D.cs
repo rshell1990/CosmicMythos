@@ -39,7 +39,37 @@ namespace CosmicMythos
             if (iconRenderer != null && _resolvedRelic != null && _resolvedRelic.icon != null)
             {
                 iconRenderer.sprite = _resolvedRelic.icon;
+                iconRenderer.color = FloorCurseManager.IsBlindCurseActive
+                    ? new Color(0.18f, 0.14f, 0.25f, 1f)
+                    : Color.white;
             }
+        }
+
+        public void RerollRelic()
+        {
+            if (randomRelicPool == null || randomRelicPool.Count == 0) return;
+
+            EmotionItemData previous = _resolvedRelic;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                EmotionItemData candidate = randomRelicPool[Random.Range(0, randomRelicPool.Count)];
+                if (candidate != null && (candidate != previous || randomRelicPool.Count == 1))
+                {
+                    _resolvedRelic = candidate;
+                    break;
+                }
+            }
+
+            fixedRelic = _resolvedRelic;
+            if (iconRenderer != null && _resolvedRelic != null && _resolvedRelic.icon != null)
+            {
+                iconRenderer.sprite = _resolvedRelic.icon;
+                iconRenderer.color = FloorCurseManager.IsBlindCurseActive
+                    ? new Color(0.18f, 0.14f, 0.25f, 1f)
+                    : Color.white;
+            }
+
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.65f, 0.92f, 1f), 10, 4f, 0.32f, 0.26f);
         }
 
         private void Update()
@@ -63,7 +93,8 @@ namespace CosmicMythos
             }
             else if (_resolvedRelic != null)
             {
-                InteractionPromptHUD.Instance?.ShowPrompt(this, $"[{interactKey}] Unlock {_resolvedRelic.itemName} (1 Astral Key)");
+                string displayName = FloorCurseManager.IsBlindCurseActive ? "???" : _resolvedRelic.itemName;
+                InteractionPromptHUD.Instance?.ShowPrompt(this, $"[{interactKey}] Unlock {displayName} (1 Astral Key)");
             }
         }
 

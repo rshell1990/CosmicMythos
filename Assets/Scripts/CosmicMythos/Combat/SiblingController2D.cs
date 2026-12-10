@@ -28,6 +28,7 @@ namespace CosmicMythos
         private SiblingInventory _inventory;
         private HymnDeckController _deck;
         private CosmicHealth _health;
+        private SiblingSignaturePassive _signature;
         private Camera _mainCam;
 
         private Vector2 _moveInput;
@@ -52,6 +53,7 @@ namespace CosmicMythos
             _inventory = GetComponent<SiblingInventory>();
             _deck = GetComponent<HymnDeckController>();
             _health = GetComponent<CosmicHealth>();
+            _signature = GetComponent<SiblingSignaturePassive>();
             _mainCam = Camera.main;
         }
 
@@ -115,6 +117,7 @@ namespace CosmicMythos
                     _health.GrantTemporaryInvulnerability(_stats.DashIFrames);
                 }
 
+                _signature?.OnSiblingDash(transform.position);
                 CosmicAudioManager.Instance?.PlayDash();
             }
         }
@@ -190,17 +193,25 @@ namespace CosmicMythos
             {
                 if (_deck.TryConsumeCast(out HymnAttackData castHymn, out float recastDelay, out bool wasCharged))
                 {
-                    FireHymnVolley(castHymn, wasCharged);
+                    float recastMult = FireHymnVolley(castHymn, wasCharged);
                     CosmicAudioManager.Instance?.PlayTear();
-                    _fireCooldownTimer = recastDelay;
+                    _fireCooldownTimer = recastDelay * recastMult;
                 }
             }
         }
 
-        private void FireHymnVolley(HymnAttackData hymn, bool wasCharged)
+        private float FireHymnVolley(HymnAttackData hymn, bool wasCharged)
         {
-            GameObject prefab = hymn.projectilePrefab != null ? hymn.projectilePrefab : fallbackProjectilePrefab;
-            if (prefab == null) return;
+            float sigDamageMult = 1f;
+            float sigSpeedMult = 1f;
+            float sigRecastMult = 1f;
+            int sigBounce = 0;
+            bool isGoldenCrit = false;
+
+            if (_signature != null)
+            {
+                _signature.OnBeforeFireVolley(out sigDamageMult, out sigSpeedMult, out sigRecastMult, out sigBounce, out isGoldenCrit);
+            }
 
             Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position;
             int totalShots = Mathf.Max(1, hymn.baseProjectilesPerCast) + _stats.ExtraProjectiles;
@@ -212,23 +223,44 @@ namespace CosmicMythos
             float spread = hymn.spreadAngle;
             float startAngle = -spread * (totalShots - 1) * 0.5f;
 
-            float shotDamage = _stats.Power * hymn.powerMultiplier;
-            float shotSpeed = _stats.Velocity * hymn.velocityMultiplier;
-            float shotLifetime = _stats.CalculateProjectileLifetime(hymn);
+            float shotDamage = _stats.Power * hymn.powerMultiplier * sigDamageMult;
+            float shotSpeed = _stats.Velocity * hymn.velocityMultiplier * sigSpeedMult;
+            float shotLifetime = _stats.CalculateProjectileLifetime(hymn) / Mathf.Max(0.25f, sigSpeedMult);
 
             var activeModules = _inventory != null ? _inventory.ActiveModules : null;
             bool spawnStars = false;
+            StarTearModule starModule = null;
+            CosmicWispSwarmModule wispModule = null;
             if (activeModules != null)
             {
                 for (int m = 0; m < activeModules.Count; m++)
                 {
-                    if (activeModules[m] is StarTearModule)
+                    if (activeModules[m] is StarTearModule stm)
                     {
                         spawnStars = true;
-                        break;
+                        starModule = stm;
+                    }
+                    else if (activeModules[m] is CosmicWispSwarmModule wsm)
+                    {
+                        wispModule = wsm;
                     }
                 }
             }
+
+            if (hymn.castStyle == HymnCastStyle.PillarBeam)
+            {
+                FirePillarBeamVolley(hymn, spawnPos, totalShots, startAngle, spread, shotDamage, isGoldenCrit, starModule, wispModule);
+                return sigRecastMult;
+            }
+
+            if (hymn.castStyle == HymnCastStyle.RadialNova)
+            {
+                FireRadialNovaAttack(hymn, spawnPos, totalShots, shotDamage, isGoldenCrit, wispModule);
+                return sigRecastMult;
+            }
+
+            GameObject prefab = hymn.projectilePrefab != null ? hymn.projectilePrefab : fallbackProjectilePrefab;
+            if (prefab == null) return 1f;
 
             Vector2 inheritedVel = (_rb != null ? _rb.linearVelocity : _moveInput * _stats.MoveSpeed) * tearMomentumFactor;
 
@@ -238,14 +270,117 @@ namespace CosmicMythos
                 Vector2 shotDir = RotateVector2(_aimDirection, angle);
                 GameObject projObj = Instantiate(prefab, spawnPos, Quaternion.identity);
 
+                if (isGoldenCrit && projObj.TryGetComponent(out SpriteRenderer psr))
+                {
+                    psr.color = new Color(1f, 0.85f, 0.25f, 1f);
+                }
+
                 if (projObj.TryGetComponent(out CosmicProjectile2D proj))
                 {
                     proj.damage = shotDamage;
                     proj.speed = shotSpeed;
                     proj.lifetime = shotLifetime;
+                    proj.wallBouncesRemaining += sigBounce;
                     proj.projectilePrefab = prefab;
                     proj.Initialize(shotDir, _stats.SplitGenerations, spawnStars, activeModules, inheritedVel);
                 }
+            }
+
+            return sigRecastMult;
+        }
+
+        private void FirePillarBeamVolley(
+            HymnAttackData hymn,
+            Vector3 spawnPos,
+            int totalShots,
+            float startAngle,
+            float spread,
+            float damage,
+            bool isGoldenCrit,
+            StarTearModule starModule,
+            CosmicWispSwarmModule wispModule)
+        {
+            float maxBeamRange = Mathf.Max(6f, _stats.Reach * hymn.reachMultiplier * 0.88f);
+            Color beamOuter = isGoldenCrit ? new Color(1f, 0.88f, 0.25f, 0.95f) : hymn.beamTint;
+            Color beamInner = new Color(1f, 0.98f, 0.92f, 1f);
+            float beamWidth = Mathf.Clamp(0.45f + (totalShots - 1) * 0.04f, 0.45f, 0.85f);
+
+            for (int i = 0; i < totalShots; i++)
+            {
+                float angle = startAngle + (spread * i);
+                Vector2 shotDir = RotateVector2(_aimDirection, angle).normalized;
+
+                float beamLen = maxBeamRange;
+                RaycastHit2D[] envHits = Physics2D.RaycastAll(spawnPos, shotDir, maxBeamRange);
+                for (int e = 0; e < envHits.Length; e++)
+                {
+                    if (envHits[e].collider != null && envHits[e].collider.CompareTag("Environment"))
+                    {
+                        beamLen = Mathf.Max(0.8f, envHits[e].distance);
+                        break;
+                    }
+                }
+
+                Vector3 beamEnd = spawnPos + (Vector3)(shotDir * beamLen);
+                CosmicBeamEffect2D.SpawnBeam(spawnPos, beamEnd, beamOuter, beamInner, beamWidth, 0.28f);
+
+                RaycastHit2D[] hits = Physics2D.CircleCastAll(spawnPos, 0.42f, shotDir, beamLen);
+                for (int h = 0; h < hits.Length; h++)
+                {
+                    Collider2D col = hits[h].collider;
+                    if (col == null || !col.CompareTag("Enemy")) continue;
+
+                    if (col.TryGetComponent(out CosmicHealth enemyHealth))
+                    {
+                        enemyHealth.TakeDamage(damage);
+                        wispModule?.TrySpawnWisp(transform, col.transform.position);
+                    }
+                    if (col.TryGetComponent(out CosmicEnemyAI2D ai))
+                    {
+                        ai.ApplyKnockback(shotDir * 4.5f);
+                    }
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(col.transform.position, beamOuter);
+                }
+
+                if (starModule != null && starModule.starNodePrefab != null && Random.value <= starModule.spawnChance)
+                {
+                    Instantiate(starModule.starNodePrefab, beamEnd, Quaternion.identity);
+                }
+            }
+
+            CosmicCamera2D.Instance?.Shake(0.16f, 0.1f);
+        }
+
+        private void FireRadialNovaAttack(
+            HymnAttackData hymn,
+            Vector3 center,
+            int totalShots,
+            float damage,
+            bool isGoldenCrit,
+            CosmicWispSwarmModule wispModule)
+        {
+            float novaRadius = Mathf.Max(2.8f, _stats.Reach * hymn.reachMultiplier * 0.42f) + Mathf.Min(1.5f, (totalShots - 1) * 0.22f);
+            Color novaColor = isGoldenCrit ? new Color(1f, 0.85f, 0.25f, 1f) : hymn.beamTint;
+
+            CosmicVFXSpawner.Instance?.SpawnBurst(center, novaColor, 20, 6.8f, 0.36f, 0.3f);
+            CosmicCamera2D.Instance?.Shake(0.2f, 0.14f);
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(center, novaRadius);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (!hits[i].CompareTag("Enemy")) continue;
+
+                if (hits[i].TryGetComponent(out CosmicHealth enemyHealth))
+                {
+                    enemyHealth.TakeDamage(damage);
+                    wispModule?.TrySpawnWisp(transform, hits[i].transform.position);
+                }
+                if (hits[i].TryGetComponent(out CosmicEnemyAI2D ai))
+                {
+                    Vector2 push = ((Vector2)(hits[i].transform.position - center)).normalized;
+                    ai.ApplyKnockback(push * 6.5f);
+                }
+                CosmicVFXSpawner.Instance?.SpawnHitSparks(hits[i].transform.position, novaColor);
             }
         }
 

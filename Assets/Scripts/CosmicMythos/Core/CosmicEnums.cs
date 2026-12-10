@@ -25,6 +25,13 @@ namespace CosmicMythos
         Secret      // 2 per floor -> hidden behind cracked walls opened via Shatter Sparks
     }
 
+    public enum HymnCastStyle
+    {
+        Projectiles,
+        PillarBeam, // Brimstone-style piercing laser ray(s)
+        RadialNova  // Close-quarters shockwave ring around player
+    }
+
     [Serializable]
     public struct GodDevotionGrant
     {

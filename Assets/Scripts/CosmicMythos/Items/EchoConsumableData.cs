@@ -9,7 +9,8 @@ namespace CosmicMythos
         EchoOfFirstTear,     // Spawn a 2D ring of Star Nodes around the player
         EchoOfReverence,     // Refill all Hymn charges
         EchoOfMothersHeart,  // Restore HP and drop Cosmic Dust
-        EchoOfSoulFire       // Grant Soul Fire shield health
+        EchoOfSoulFire,      // Grant Soul Fire shield health
+        EchoOfPerthro        // Isaac Perthro Rune: reroll unclaimed Relic & Shop pedestals in current room
     }
 
     [CreateAssetMenu(fileName = "NewEchoConsumable", menuName = "Cosmos/Echo Consumable")]

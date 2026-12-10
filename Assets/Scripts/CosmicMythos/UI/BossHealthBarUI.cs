@@ -55,6 +55,12 @@ namespace CosmicMythos
             if (barRoot != null) barRoot.SetActive(false);
         }
 
+        public void ForceHide()
+        {
+            UnbindCurrent();
+            if (barRoot != null) barRoot.SetActive(false);
+        }
+
         private void UnbindCurrent()
         {
             if (_boundBoss == null) return;
