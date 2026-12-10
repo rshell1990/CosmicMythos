@@ -1,0 +1,363 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CosmicMythos
+{
+    /// <summary>
+    /// Full 2D Roguelike HUD binding player HP, Floor/God title, fanned Hymn Deck cards,
+    /// Relic bar, Active Relic charge, Held Echo, Currency counters, and 5-God Devotion.
+    /// </summary>
+    public class CosmicHUDController : MonoBehaviour
+    {
+        [Header("Player Systems")]
+        public CosmicHealth playerHealth;
+        public SiblingInventory playerInventory;
+        public HymnDeckController playerDeck;
+        public RunCurrencyWallet playerWallet;
+        public EchoHolder playerEchoHolder;
+        public ActiveRelicHolder playerActiveRelic;
+        public PixieHolder playerPixieHolder;
+        public SiblingStats playerStats;
+
+        [Header("Health & Floor Banner")]
+        public Slider healthSlider;
+        public TextMeshProUGUI healthText;
+        public TextMeshProUGUI chapterTitleText;
+
+        [Header("Soul Fire Health Window")]
+        public GameObject soulFireWindowRoot;
+        public Slider soulFireSlider;
+        public TextMeshProUGUI soulFireText;
+        public bool hideSoulFireWindowWhenEmpty = false;
+
+        [Header("Hymn Deck Fan (Bottom-Left)")]
+        public Transform hymnDeckContainer;
+        public GameObject hymnSlotUIPrefab;
+        public bool useFanLayout = true;
+        public float fanHorizontalSpacing = 74f;
+        public float fanArcDropY = 8f;
+        public float fanTiltDegrees = 7f;
+        public float activePopOffsetY = 22f;
+        public float activeCardScale = 1.15f;
+        public Slider activeHymnChargeBar;
+        public TextMeshProUGUI activeHymnChargeLabel;
+
+        [Header("Collected Relics Bar")]
+        public Transform relicIconContainer;
+        public GameObject relicIconPrefab;
+
+        [Header("Currency & Consumables (Top-Left)")]
+        public TextMeshProUGUI dustText;
+        public TextMeshProUGUI keysText;
+        public TextMeshProUGUI sparksText;
+
+        [Header("Held 1-Use Echo, Active Relic & Pixie")]
+        public Image echoIconImage;
+        public TextMeshProUGUI echoNameText;
+        public Image activeRelicIconImage;
+        public TextMeshProUGUI activeRelicChargeText;
+        public TextMeshProUGUI pixieStatusText;
+
+        [Header("5-God Devotion Readouts (Top-Right)")]
+        public TextMeshProUGUI lifeDevotionText;
+        public TextMeshProUGUI deathDevotionText;
+        public TextMeshProUGUI elementsDevotionText;
+        public TextMeshProUGUI fateDevotionText;
+        public TextMeshProUGUI dreamsDevotionText;
+        public bool hideZeroDevotion = false;
+
+        private readonly List<GameObject> _spawnedDeckSlots = new List<GameObject>();
+        private int _lastRelicCount = -1;
+
+        private void Start()
+        {
+            if (playerHealth != null)
+            {
+                playerHealth.onHealthChanged.AddListener(UpdateHealthUI);
+                playerHealth.onSoulFireChanged.AddListener(UpdateSoulFireUI);
+                UpdateHealthUI(playerHealth.currentHealth, playerHealth.maxHealth);
+                UpdateSoulFireUI(playerHealth.soulFire, playerHealth.maxSoulFire);
+            }
+        }
+
+        private void Update()
+        {
+            UpdateCurrencies();
+            UpdateEchoSlot();
+            UpdateActiveRelicSlot();
+            UpdatePixieStatus();
+            UpdateDevotionCounters();
+            UpdateHymnDeckBar();
+
+            if (playerInventory != null && playerInventory.collectedRelics.Count != _lastRelicCount)
+            {
+                RefreshRelicBar(playerInventory.collectedRelics);
+                _lastRelicCount = playerInventory.collectedRelics.Count;
+            }
+        }
+
+        public void UpdateHealthUI(float current, float max)
+        {
+            if (healthSlider != null)
+            {
+                healthSlider.maxValue = max;
+                healthSlider.value = current;
+            }
+
+            if (healthText != null)
+            {
+                healthText.text = $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
+            }
+        }
+
+        public void UpdateSoulFireUI(float current, float max)
+        {
+            if (soulFireWindowRoot != null && hideSoulFireWindowWhenEmpty)
+            {
+                soulFireWindowRoot.SetActive(current > 0f);
+            }
+
+            if (soulFireSlider != null)
+            {
+                soulFireSlider.maxValue = Mathf.Max(1f, max);
+                soulFireSlider.value = current;
+            }
+
+            if (soulFireText != null)
+            {
+                soulFireText.text = $"Soul Fire: {Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
+            }
+        }
+
+        public void SetChapterBanner(string chapterTitle)
+        {
+            if (chapterTitleText != null) chapterTitleText.text = chapterTitle;
+        }
+
+        private void UpdateCurrencies()
+        {
+            if (playerWallet == null) return;
+            if (dustText != null) dustText.text = $"Dust: {playerWallet.cosmicDust}";
+            if (keysText != null) keysText.text = $"Keys: {playerWallet.astralKeys}";
+            if (sparksText != null) sparksText.text = $"Sparks: {playerWallet.shatterSparks}";
+        }
+
+        private void UpdateEchoSlot()
+        {
+            if (playerEchoHolder == null) return;
+
+            if (playerEchoHolder.heldEcho != null)
+            {
+                if (echoIconImage != null)
+                {
+                    echoIconImage.enabled = playerEchoHolder.heldEcho.icon != null;
+                    echoIconImage.sprite = playerEchoHolder.heldEcho.icon;
+                }
+                if (echoNameText != null)
+                {
+                    echoNameText.text = $"[{playerEchoHolder.activateKey}] {playerEchoHolder.heldEcho.echoName}";
+                }
+            }
+            else
+            {
+                if (echoIconImage != null) echoIconImage.enabled = false;
+                if (echoNameText != null) echoNameText.text = "1-Use Echo";
+            }
+        }
+
+        private void UpdateActiveRelicSlot()
+        {
+            if (playerActiveRelic == null) return;
+
+            ActiveRelicData relic = playerActiveRelic.equippedActiveRelic;
+            if (relic != null)
+            {
+                if (activeRelicIconImage != null)
+                {
+                    activeRelicIconImage.enabled = relic.icon != null;
+                    activeRelicIconImage.sprite = relic.icon;
+                }
+
+                if (activeRelicChargeText != null)
+                {
+                    string status = playerActiveRelic.IsReady
+                        ? "READY"
+                        : $"{Mathf.FloorToInt(playerActiveRelic.currentCharge)}/{Mathf.CeilToInt(relic.maxChargeRequirement)}";
+                    activeRelicChargeText.text = $"[{playerActiveRelic.activateKey}] {relic.relicName}: {status}";
+                }
+            }
+            else
+            {
+                if (activeRelicIconImage != null) activeRelicIconImage.enabled = false;
+                if (activeRelicChargeText != null) activeRelicChargeText.text = $"[{playerActiveRelic.activateKey}] Empty Relic";
+            }
+        }
+
+        private void UpdatePixieStatus()
+        {
+            if (pixieStatusText == null || playerPixieHolder == null) return;
+
+            if (playerPixieHolder.equippedPixies.Count > 0 && playerPixieHolder.equippedPixies[0] != null)
+            {
+                string names = string.Join(", ", playerPixieHolder.equippedPixies.ConvertAll(p => p != null ? p.pixieName : ""));
+                pixieStatusText.text = $"Pixie: {names}";
+            }
+            else
+            {
+                pixieStatusText.text = "Pixie: None";
+            }
+        }
+
+        private void UpdateDevotionCounters()
+        {
+            if (playerDeck == null) return;
+
+            UpdateDevotionLine(lifeDevotionText, "Life", playerDeck.GetDevotion(GodAspect.Life));
+            UpdateDevotionLine(deathDevotionText, "Death", playerDeck.GetDevotion(GodAspect.Death));
+            UpdateDevotionLine(elementsDevotionText, "Elements", playerDeck.GetDevotion(GodAspect.Elements));
+            UpdateDevotionLine(fateDevotionText, "Fate", playerDeck.GetDevotion(GodAspect.Fate));
+            UpdateDevotionLine(dreamsDevotionText, "Dreams", playerDeck.GetDevotion(GodAspect.Dreams));
+        }
+
+        private void UpdateDevotionLine(TextMeshProUGUI label, string godName, int value)
+        {
+            if (label == null) return;
+            label.gameObject.SetActive(!hideZeroDevotion || value > 0);
+            label.text = $"{godName}  {value}";
+        }
+
+        private void UpdateHymnDeckBar()
+        {
+            if (playerDeck == null || hymnDeckContainer == null || hymnSlotUIPrefab == null) return;
+
+            while (_spawnedDeckSlots.Count < playerDeck.equippedHymns.Count)
+            {
+                _spawnedDeckSlots.Add(Instantiate(hymnSlotUIPrefab, hymnDeckContainer));
+            }
+            while (_spawnedDeckSlots.Count > playerDeck.equippedHymns.Count)
+            {
+                int last = _spawnedDeckSlots.Count - 1;
+                Destroy(_spawnedDeckSlots[last]);
+                _spawnedDeckSlots.RemoveAt(last);
+            }
+
+            int count = playerDeck.equippedHymns.Count;
+            int bonusCharges = playerStats != null ? playerStats.BonusCharges : 0;
+            float centerOffset = (count - 1) * 0.5f;
+
+            for (int i = 0; i < count; i++)
+            {
+                var slotData = playerDeck.equippedHymns[i];
+                GameObject uiObj = _spawnedDeckSlots[i];
+                bool isActive = i == playerDeck.activeSlotIndex;
+
+                Transform activeFrame = uiObj.transform.Find("ActiveFrame");
+                if (activeFrame != null) activeFrame.gameObject.SetActive(isActive);
+
+                Image iconImg = uiObj.transform.Find("CardIcon")?.GetComponent<Image>();
+                if (iconImg != null && slotData.data != null && slotData.data.cardArt != null)
+                {
+                    iconImg.sprite = slotData.data.cardArt;
+                }
+
+                TextMeshProUGUI titleTxt = uiObj.transform.Find("TitleText")?.GetComponent<TextMeshProUGUI>();
+                if (titleTxt != null && slotData.data != null)
+                {
+                    titleTxt.text = slotData.data.hymnName;
+                }
+
+                TextMeshProUGUI chargeTxt = uiObj.transform.Find("ChargeText")?.GetComponent<TextMeshProUGUI>();
+                if (chargeTxt != null && slotData.data != null)
+                {
+                    if (slotData.data.maxCharges > 0)
+                    {
+                        int maxC = slotData.data.maxCharges + bonusCharges;
+                        chargeTxt.text = $"{slotData.currentCharges}/{maxC}";
+                    }
+                    else
+                    {
+                        chargeTxt.text = "∞";
+                    }
+                }
+
+                if (useFanLayout && uiObj.TryGetComponent(out RectTransform rt))
+                {
+                    float offset = i - centerOffset;
+                    float x = offset * fanHorizontalSpacing;
+                    float y = -Mathf.Abs(offset) * fanArcDropY + (isActive ? activePopOffsetY : 0f);
+                    float tilt = -offset * fanTiltDegrees;
+
+                    rt.anchoredPosition = new Vector2(x, y);
+                    rt.localRotation = Quaternion.Euler(0f, 0f, isActive ? 0f : tilt);
+                    rt.localScale = Vector3.one * (isActive ? activeCardScale : 1f);
+                }
+            }
+
+            if (useFanLayout && playerDeck.activeSlotIndex >= 0 && playerDeck.activeSlotIndex < _spawnedDeckSlots.Count)
+            {
+                _spawnedDeckSlots[playerDeck.activeSlotIndex].transform.SetAsLastSibling();
+            }
+
+            UpdateActiveChargeSummary(bonusCharges);
+        }
+
+        private void UpdateActiveChargeSummary(int bonusCharges)
+        {
+            if (playerDeck.equippedHymns.Count == 0) return;
+            var activeSlot = playerDeck.equippedHymns[playerDeck.activeSlotIndex];
+            if (activeSlot.data == null) return;
+
+            if (activeSlot.data.maxCharges > 0)
+            {
+                int maxC = activeSlot.data.maxCharges + bonusCharges;
+                if (activeHymnChargeBar != null)
+                {
+                    activeHymnChargeBar.gameObject.SetActive(true);
+                    activeHymnChargeBar.maxValue = maxC;
+                    activeHymnChargeBar.value = activeSlot.currentCharges;
+                }
+                if (activeHymnChargeLabel != null)
+                {
+                    activeHymnChargeLabel.text = activeSlot.currentCharges <= 0
+                        ? $"RECHARGING... (0/{maxC})"
+                        : $"{activeSlot.currentCharges}/{maxC} Charges";
+                }
+            }
+            else
+            {
+                if (activeHymnChargeBar != null)
+                {
+                    activeHymnChargeBar.gameObject.SetActive(true);
+                    activeHymnChargeBar.maxValue = 1;
+                    activeHymnChargeBar.value = 1;
+                }
+                if (activeHymnChargeLabel != null)
+                {
+                    activeHymnChargeLabel.text = "Unlimited Casts";
+                }
+            }
+        }
+
+        private void RefreshRelicBar(List<EmotionItemData> items)
+        {
+            if (relicIconContainer == null || relicIconPrefab == null) return;
+
+            foreach (Transform child in relicIconContainer)
+            {
+                Destroy(child.gameObject);
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] == null) continue;
+                GameObject iconObj = Instantiate(relicIconPrefab, relicIconContainer);
+                if (iconObj.TryGetComponent(out Image img) && items[i].icon != null)
+                {
+                    img.sprite = items[i].icon;
+                }
+            }
+        }
+    }
+}

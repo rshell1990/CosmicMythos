@@ -1,0 +1,1892 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.IO;
+using CosmicMythos;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CosmicMythos.EditorTools
+{
+    /// <summary>
+    /// Generates pixel-art sprites, ScriptableObjects, prefabs, and a ready-to-play
+    /// 2D roguelike scene (Assets/Scenes/CosmicMythos_2DPrototype.unity) matching the visual design.
+    /// </summary>
+    public static class CosmicMythosPrototypeBuilder
+    {
+        private const string RootFolder = "Assets/CosmicMythos";
+        private const string SpriteFolder = RootFolder + "/Sprites";
+        private const string DataFolder = RootFolder + "/Data";
+        private const string PrefabFolder = RootFolder + "/Prefabs";
+        private const string ScenePath = "Assets/Scenes/CosmicMythos_2DPrototype.unity";
+
+        [MenuItem("CosmicMythos/Build Playable 2D Prototype")]
+        public static void BuildPlayablePrototype()
+        {
+            EnsureDirectories();
+            EnsureRequiredTags("Enemy", "Environment");
+
+            // 1. Pixel-art sprites
+            Sprite islandSprite = CreatePixelSprite("Island_Obsidian", 128, 96, DrawOctagonIsland);
+            Sprite bridgeSprite = CreatePixelSprite("LightBridge", 32, 32, DrawSilverBridge);
+            Sprite barrierSprite = CreatePixelSprite("PillarBarrier", 16, 48, DrawPillarBarrier);
+            Sprite playerSprite = CreatePixelSprite("Sibling_Cyan", 24, 24, DrawCyanSibling);
+            Sprite pixieSprite = CreatePixelSprite("Pixie_Orb", 12, 12, DrawPixieOrb);
+            Sprite chaserSprite = CreatePixelSprite("Enemy_VoidChaser", 24, 24, (tex, w, h) => DrawVoidConstruct(tex, w, h, false));
+            Sprite casterSprite = CreatePixelSprite("Enemy_OrbitalCaster", 24, 24, (tex, w, h) => DrawVoidConstruct(tex, w, h, true));
+            Sprite bossSprite = CreatePixelSprite("Boss_Solaris", 48, 48, DrawSolarisBoss);
+            Sprite tearSprite = CreatePixelSprite("Proj_WeepingStar", 16, 16, DrawWeepingStarProj);
+            Sprite emberSprite = CreatePixelSprite("Proj_EnemyEmber", 12, 12, DrawEnemyEmber);
+            Sprite starNodeSprite = CreatePixelSprite("StarNode_Sphere", 16, 16, DrawStarNode);
+            Sprite lavaSprite = CreatePixelSprite("LavaFissure", 32, 24, DrawLavaFissure);
+            Sprite rockSprite = CreatePixelSprite("Rock_Breakable", 20, 20, (tex, w, h) => DrawCircle(tex, w / 2, h / 2, 8, new Color(0.28f, 0.25f, 0.36f)));
+            Sprite chestSprite = CreatePixelSprite("Chest_Hymn", 24, 20, DrawGoldChest);
+            Sprite altarSprite = CreatePixelSprite("Altar_Prayer", 28, 28, DrawPrayerAltar);
+            Sprite relicSprite = CreatePixelSprite("Pedestal_Relic", 20, 24, DrawRelicPedestal);
+            Sprite portalSprite = CreatePixelSprite("Portal_Ascension", 28, 36, DrawAscensionPortal);
+            Sprite heartSprite = CreatePixelSprite("Pickup_Heart", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(0.95f, 0.22f, 0.32f)));
+            Sprite dustSprite = CreatePixelSprite("Pickup_Dust", 12, 12, (tex, w, h) => DrawGem(tex, w, h, new Color(0.75f, 0.85f, 1f)));
+            Sprite keySprite = CreatePixelSprite("Pickup_Key", 12, 12, (tex, w, h) => DrawGem(tex, w, h, new Color(1f, 0.82f, 0.2f)));
+            Sprite sparkSprite = CreatePixelSprite("Pickup_Spark", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(1f, 0.45f, 0.15f)));
+            Sprite soulFireSprite = CreatePixelSprite("Pickup_SoulFire", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(0.48f, 0.68f, 1f)));
+            Sprite uiWhiteSprite = CreatePixelSprite("UI_WhitePixel", 8, 8, (tex, w, h) => FillRect(tex, 0, 0, w, h, Color.white));
+            Sprite cardArtFallback = CreatePixelSprite("Card_Fallback", 32, 32, DrawWeepingStarProj);
+
+            Material beamMat = CreateBeamMaterial();
+
+            // 2. ScriptableObject Data Assets
+            var starTearMod = CreateOrReplaceAsset<StarTearModule>(DataFolder + "/Module_StarTearTrail.asset");
+            starTearMod.spawnChance = 1.0f;
+
+            var solarFlareMod = CreateOrReplaceAsset<SolarFlareModule>(DataFolder + "/Module_SolarFlareAoE.asset");
+            solarFlareMod.explosionRadius = 2.4f;
+            solarFlareMod.burnDamageMultiplier = 0.5f;
+
+            var homingMod = CreateOrReplaceAsset<HomingTearModule>(DataFolder + "/Module_HomingTear.asset");
+            homingMod.searchRadius = 5.5f;
+            homingMod.turnSpeedDegreesPerSec = 280f;
+
+            var pierceBounceMod = CreateOrReplaceAsset<PiercingBounceModule>(DataFolder + "/Module_PiercingBounce.asset");
+            pierceBounceMod.extraPierces = 2;
+            pierceBounceMod.extraWallBounces = 2;
+
+            var fallbackHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_FallbackStarter.asset");
+            fallbackHymn.hymnName = "Fallback Starter";
+            fallbackHymn.description = "Uncharged starlight bolt.";
+            fallbackHymn.cardArt = cardArtFallback;
+            fallbackHymn.powerMultiplier = 1.0f;
+            fallbackHymn.baseRecastDelay = 0.25f;
+            fallbackHymn.maxCharges = 0;
+            fallbackHymn.baseProjectilesPerCast = 1;
+
+            var weepingUpgraded = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_WeepingStar_Plus.asset");
+            weepingUpgraded.hymnName = "Weeping Star+";
+            weepingUpgraded.description = "5-shot constellation tear volley.";
+            weepingUpgraded.cardArt = tearSprite;
+            weepingUpgraded.powerMultiplier = 1.85f;
+            weepingUpgraded.baseRecastDelay = 0.34f;
+            weepingUpgraded.maxCharges = 4;
+            weepingUpgraded.chargeRechargeTime = 2.0f;
+            weepingUpgraded.baseProjectilesPerCast = 5;
+            weepingUpgraded.spreadAngle = 10f;
+            weepingUpgraded.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Death, amount = 3 } };
+
+            var weepingHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_WeepingStar.asset");
+            weepingHymn.hymnName = "Weeping Star";
+            weepingHymn.description = "Charged spread of weeping tears that weave Star Nodes.";
+            weepingHymn.cardArt = tearSprite;
+            weepingHymn.upgradedVersion = weepingUpgraded;
+            weepingHymn.powerMultiplier = 1.5f;
+            weepingHymn.baseRecastDelay = 0.38f;
+            weepingHymn.maxCharges = 3;
+            weepingHymn.chargeRechargeTime = 2.2f;
+            weepingHymn.baseProjectilesPerCast = 5;
+            weepingHymn.spreadAngle = 10f;
+            weepingHymn.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Death, amount = 2 } };
+
+            var solarHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_SolarLash.asset");
+            solarHymn.hymnName = "Solar Lash";
+            solarHymn.description = "High-power scorching burst granting Life devotion.";
+            solarHymn.cardArt = emberSprite;
+            solarHymn.powerMultiplier = 1.8f;
+            solarHymn.baseRecastDelay = 0.45f;
+            solarHymn.maxCharges = 3;
+            solarHymn.chargeRechargeTime = 2.5f;
+            solarHymn.baseProjectilesPerCast = 3;
+            solarHymn.spreadAngle = 15f;
+            solarHymn.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Life, amount = 2 } };
+
+            var choirHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_ElementalChoir.asset");
+            choirHymn.hymnName = "Elemental Choir";
+            choirHymn.description = "Rapid elemental fan granting Elements devotion.";
+            choirHymn.cardArt = sparkSprite;
+            choirHymn.powerMultiplier = 1.3f;
+            choirHymn.baseRecastDelay = 0.32f;
+            choirHymn.maxCharges = 4;
+            choirHymn.chargeRechargeTime = 2.0f;
+            choirHymn.baseProjectilesPerCast = 4;
+            choirHymn.spreadAngle = 14f;
+            choirHymn.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Elements, amount = 1 } };
+
+            // Additional Draftable Hymns
+            var threadHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_ThreadNeedle.asset");
+            threadHymn.hymnName = "Thread Needle";
+            threadHymn.description = "High-velocity Fate lance with extended reach.";
+            threadHymn.cardArt = keySprite;
+            threadHymn.powerMultiplier = 2.0f;
+            threadHymn.baseRecastDelay = 0.42f;
+            threadHymn.velocityMultiplier = 1.45f;
+            threadHymn.reachMultiplier = 1.4f;
+            threadHymn.maxCharges = 3;
+            threadHymn.chargeRechargeTime = 2.1f;
+            threadHymn.baseProjectilesPerCast = 2;
+            threadHymn.spreadAngle = 6f;
+            threadHymn.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Fate, amount = 2 } };
+
+            var mirageHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_MirageBloom.asset");
+            mirageHymn.hymnName = "Mirage Bloom";
+            mirageHymn.description = "Wide astral bloom granting Dreams devotion.";
+            mirageHymn.cardArt = pixieSprite;
+            mirageHymn.powerMultiplier = 1.15f;
+            mirageHymn.baseRecastDelay = 0.35f;
+            mirageHymn.maxCharges = 4;
+            mirageHymn.chargeRechargeTime = 1.8f;
+            mirageHymn.baseProjectilesPerCast = 6;
+            mirageHymn.spreadAngle = 16f;
+            mirageHymn.devotionGrants = new List<GodDevotionGrant> { new GodDevotionGrant { god = GodAspect.Dreams, amount = 2 } };
+
+            var pillarSurgeHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_PillarSurge.asset");
+            pillarSurgeHymn.hymnName = "Pillar Surge";
+            pillarSurgeHymn.description = "Heavy dual-god burst granting Life & Elements devotion.";
+            pillarSurgeHymn.cardArt = sparkSprite;
+            pillarSurgeHymn.powerMultiplier = 2.2f;
+            pillarSurgeHymn.baseRecastDelay = 0.5f;
+            pillarSurgeHymn.maxCharges = 2;
+            pillarSurgeHymn.chargeRechargeTime = 2.6f;
+            pillarSurgeHymn.baseProjectilesPerCast = 3;
+            pillarSurgeHymn.spreadAngle = 18f;
+            pillarSurgeHymn.devotionGrants = new List<GodDevotionGrant>
+            {
+                new GodDevotionGrant { god = GodAspect.Life, amount = 1 },
+                new GodDevotionGrant { god = GodAspect.Elements, amount = 1 }
+            };
+
+            // Relics Pool (6 Isaac-style Relics)
+            var relic32 = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_32ndCutShard.asset");
+            relic32.itemName = "32-Piece Shard";
+            relic32.loreDescription = "Projectiles split on impact; +3 Power.";
+            relic32.icon = dustSprite;
+            relic32.powerBonus = 3f;
+            relic32.splitGenerationBonus = 2;
+            relic32.behaviorModules = new List<ProjectileBehaviorModule> { starTearMod };
+
+            var relicSoulLantern = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SoulLantern.asset");
+            relicSoulLantern.itemName = "Soul Lantern";
+            relicSoulLantern.loreDescription = "Grants +25 Soul Fire and +10 Max Soul Fire.";
+            relicSoulLantern.icon = soulFireSprite;
+            relicSoulLantern.soulFireOnPickup = 25f;
+            relicSoulLantern.maxSoulFireBonus = 10f;
+
+            var relicSunCore = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_CrackedSunCore.asset");
+            relicSunCore.itemName = "Cracked Sun Core";
+            relicSunCore.loreDescription = "+5 Power, +0.25 Cadence, and Solar Flare AoE.";
+            relicSunCore.icon = emberSprite;
+            relicSunCore.powerBonus = 5f;
+            relicSunCore.cadenceBonus = 0.25f;
+            relicSunCore.behaviorModules = new List<ProjectileBehaviorModule> { solarFlareMod };
+
+            var relicTwinPrism = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TwinPrism.asset");
+            relicTwinPrism.itemName = "Twin Prism";
+            relicTwinPrism.loreDescription = "+1 Extra Projectile and +1 Charged Multishot.";
+            relicTwinPrism.icon = tearSprite;
+            relicTwinPrism.extraProjectiles = 1;
+            relicTwinPrism.chargedMultishotBonus = 1;
+
+            var relicLoneliness = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_MothersLoneliness.asset");
+            relicLoneliness.itemName = "Mother's Loneliness";
+            relicLoneliness.loreDescription = "Cursed: 1.4x Power multiplier & +25 Soul Fire.";
+            relicLoneliness.icon = starNodeSprite;
+            relicLoneliness.powerMultiplier = 1.4f;
+            relicLoneliness.soulFireOnPickup = 25f;
+
+            var relicPurse = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralPurse.asset");
+            relicPurse.itemName = "Astral Purse";
+            relicPurse.loreDescription = "+1 Pixie Slot, +0.2 Agility, and +1 Bonus Charge.";
+            relicPurse.icon = keySprite;
+            relicPurse.extraPixieSlots = 1;
+            relicPurse.agilityBonus = 0.2f;
+            relicPurse.bonusCharges = 1;
+
+            var relicSpoon = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralSpoon.asset");
+            relicSpoon.itemName = "Astral Spoon";
+            relicSpoon.loreDescription = "Homing tears +2 Reach (Spoon Bender).";
+            relicSpoon.icon = pixieSprite;
+            relicSpoon.reachBonus = 2f;
+            relicSpoon.behaviorModules = new List<ProjectileBehaviorModule> { homingMod };
+
+            var relicElastic = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_ElasticLight.asset");
+            relicElastic.itemName = "Elastic Light";
+            relicElastic.loreDescription = "Tears pierce 2 enemies and bounce off walls.";
+            relicElastic.icon = tearSprite;
+            relicElastic.velocityBonus = 3f;
+            relicElastic.behaviorModules = new List<ProjectileBehaviorModule> { pierceBounceMod };
+
+            var allRelics = new List<EmotionItemData> { relic32, relicSoulLantern, relicSunCore, relicTwinPrism, relicLoneliness, relicPurse, relicSpoon, relicElastic };
+
+            // God Blessings & Devotion Boons
+            var blessingFirstTear = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_FirstTear.asset");
+            blessingFirstTear.blessingName = "First Tear of Death";
+            blessingFirstTear.patronGod = GodAspect.Death;
+            blessingFirstTear.description = "+1 Charge, +2 Charged Multishot, and Star Tear Trail.";
+            blessingFirstTear.bonusCharges = 1;
+            blessingFirstTear.chargedMultishotBonus = 2;
+            blessingFirstTear.grantedModules = new List<ProjectileBehaviorModule> { starTearMod };
+
+            var blessingLifeBoon = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_SolarAwakening.asset");
+            blessingLifeBoon.blessingName = "Solar Awakening";
+            blessingLifeBoon.patronGod = GodAspect.Life;
+            blessingLifeBoon.description = "+8 Power and Solar Flare explosions on hit.";
+            blessingLifeBoon.flatPowerBonus = 8f;
+            blessingLifeBoon.grantedModules = new List<ProjectileBehaviorModule> { solarFlareMod };
+
+            var blessingElementsBoon = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_ChoirHarmony.asset");
+            blessingElementsBoon.blessingName = "Choir Harmony";
+            blessingElementsBoon.patronGod = GodAspect.Elements;
+            blessingElementsBoon.description = "+1.2x Cadence and +1 Bonus Charge.";
+            blessingElementsBoon.cadenceMultiplier = 1.2f;
+            blessingElementsBoon.bonusCharges = 1;
+
+            var blessingFateBoon = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_GoldenThread.asset");
+            blessingFateBoon.blessingName = "Golden Thread";
+            blessingFateBoon.patronGod = GodAspect.Fate;
+            blessingFateBoon.description = "+4 Velocity, +3 Reach, and +5 Power.";
+            blessingFateBoon.velocityBonus = 4f;
+            blessingFateBoon.reachBonus = 3f;
+            blessingFateBoon.flatPowerBonus = 5f;
+
+            var blessingDreamsBoon = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_AstralDream.asset");
+            blessingDreamsBoon.blessingName = "Astral Dream";
+            blessingDreamsBoon.patronGod = GodAspect.Dreams;
+            blessingDreamsBoon.description = "+35 Soul Fire and +0.25 Agility.";
+            blessingDreamsBoon.soulFireGranted = 35f;
+            blessingDreamsBoon.agilityBonus = 0.25f;
+
+            var allBlessings = new List<GodBlessingData> { blessingFirstTear, blessingLifeBoon, blessingElementsBoon, blessingFateBoon, blessingDreamsBoon };
+
+            // Pixies (3)
+            var pixieLumis = CreateOrReplaceAsset<PixieData>(DataFolder + "/Pixie_Lumis.asset");
+            pixieLumis.pixieName = "Lumis";
+            pixieLumis.effectDescription = "+3 Power and refunds 1 Hymn charge per room cleared.";
+            pixieLumis.icon = pixieSprite;
+            pixieLumis.glowColor = new Color(0.55f, 0.95f, 1f);
+            pixieLumis.powerBonus = 3f;
+            pixieLumis.refundChargeOnRoomClear = true;
+
+            var pixieVesper = CreateOrReplaceAsset<PixieData>(DataFolder + "/Pixie_Vesper.asset");
+            pixieVesper.pixieName = "Vesper";
+            pixieVesper.effectDescription = "+1.5 Reach and higher enemy loot drop rates.";
+            pixieVesper.icon = pixieSprite;
+            pixieVesper.glowColor = new Color(0.75f, 0.55f, 1f);
+            pixieVesper.reachBonus = 1.5f;
+            pixieVesper.boostDropRates = true;
+
+            var pixieEmber = CreateOrReplaceAsset<PixieData>(DataFolder + "/Pixie_Ember.asset");
+            pixieEmber.pixieName = "Ember";
+            pixieEmber.effectDescription = "+4 Power and +0.15 Cadence.";
+            pixieEmber.icon = pixieSprite;
+            pixieEmber.glowColor = new Color(1f, 0.55f, 0.25f);
+            pixieEmber.powerBonus = 4f;
+            pixieEmber.cadenceBonus = 0.15f;
+
+            var allPixies = new List<PixieData> { pixieLumis, pixieVesper, pixieEmber };
+
+            // Echo Consumables (4)
+            var echo32 = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_32ndCut.asset");
+            echo32.echoName = "Echo of the 32nd Cut";
+            echo32.loreEffectText = "Splits every active projectile in the room.";
+            echo32.icon = dustSprite;
+            echo32.effectType = EchoEffectType.EchoOfThe32ndCut;
+
+            var echoSoulFire = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_SoulFire.asset");
+            echoSoulFire.echoName = "Echo of Soul Fire";
+            echoSoulFire.loreEffectText = "Grants +25 Soul Fire shield health.";
+            echoSoulFire.icon = soulFireSprite;
+            echoSoulFire.effectType = EchoEffectType.EchoOfSoulFire;
+            echoSoulFire.numericValue = 25f;
+
+            var echoFirstTear = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_FirstTear.asset");
+            echoFirstTear.echoName = "Echo of the First Tear";
+            echoFirstTear.loreEffectText = "Spawns a protective constellation ring of 5 Star Nodes.";
+            echoFirstTear.icon = starNodeSprite;
+            echoFirstTear.effectType = EchoEffectType.EchoOfFirstTear;
+            echoFirstTear.numericValue = 5f;
+
+            var echoReverence = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_Reverence.asset");
+            echoReverence.echoName = "Echo of Reverence";
+            echoReverence.loreEffectText = "Instantly refills all Hymn charges.";
+            echoReverence.icon = keySprite;
+            echoReverence.effectType = EchoEffectType.EchoOfReverence;
+
+            var allEchoes = new List<EchoConsumableData> { echo32, echoSoulFire, echoFirstTear, echoReverence };
+
+            // Active Relics (3)
+            var activePillar = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_5thPillar.asset");
+            activePillar.relicName = "The 5th Pillar";
+            activePillar.description = "Fires a piercing beam along your aim direction.";
+            activePillar.icon = keySprite;
+            activePillar.chargeMode = ActiveChargeMode.RoomClears;
+            activePillar.maxChargeRequirement = 2f;
+            activePillar.effectType = ActiveRelicEffect.The5thPillarBeam;
+            activePillar.effectPower = 55f;
+
+            var activeSymphony = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_Symphony.asset");
+            activeSymphony.relicName = "Symphony of Destruction";
+            activeSymphony.description = "Blasts all enemies in the room with elemental force.";
+            activeSymphony.icon = sparkSprite;
+            activeSymphony.chargeMode = ActiveChargeMode.RoomClears;
+            activeSymphony.maxChargeRequirement = 3f;
+            activeSymphony.effectType = ActiveRelicEffect.SymphonyOfDestruction;
+            activeSymphony.effectPower = 70f;
+            activeSymphony.effectRadius = 7f;
+
+            // 5 Playable Sibling Characters
+            var charDeath = CreateSiblingAsset("Sibling_Death", "Death", GodAspect.Death, "The First Tear — weaves starlight constellations.", Color.white, 100f, 25f, 24f, 1f, 16f, 10f, 7.5f, 1f, 0, fallbackHymn, weepingHymn, relic32, pixieLumis, activePillar, echo32);
+            var charLife = CreateSiblingAsset("Sibling_Life", "Life", GodAspect.Life, "Cracking Rage — high power and solar flares.", new Color(1f, 0.72f, 0.52f), 120f, 0f, 30f, 1.05f, 16f, 9.5f, 7.8f, 1.05f, 0, fallbackHymn, solarHymn, relicSunCore, pixieEmber, activeSymphony, echoSoulFire);
+            var charElements = CreateSiblingAsset("Sibling_Elements", "Elements", GodAspect.Elements, "Symphony of Reverence — rapid cadence & extra charges.", new Color(0.62f, 0.95f, 0.72f), 90f, 25f, 22f, 1.25f, 16f, 10.5f, 7.6f, 1f, 1, fallbackHymn, choirHymn, relicSoulLantern, pixieLumis, activeSymphony, echoReverence);
+            var charFate = CreateSiblingAsset("Sibling_Fate", "Fate", GodAspect.Fate, "Golden Thread — piercing velocity & extended reach.", new Color(1f, 0.9f, 0.55f), 80f, 50f, 26f, 1.1f, 21f, 13.5f, 7.8f, 1.1f, 0, fallbackHymn, threadHymn, relicTwinPrism, pixieVesper, activePillar, echo32);
+            var charDreams = CreateSiblingAsset("Sibling_Dreams", "Dreams", GodAspect.Dreams, "Astral Mirage — fragile vessel with high agility.", new Color(0.85f, 0.65f, 1f), 75f, 50f, 21f, 1.15f, 17f, 11f, 8.4f, 1.35f, 0, fallbackHymn, mirageHymn, relicPurse, pixieVesper, activePillar, echoFirstTear);
+            var allCharacters = new List<SiblingCharacterData> { charDeath, charLife, charElements, charFate, charDreams };
+
+            // 3. Build Prefabs
+            GameObject starNodePrefab = BuildStarNodePrefab(starNodeSprite, beamMat);
+            starTearMod.starNodePrefab = starNodePrefab;
+            EditorUtility.SetDirty(starTearMod);
+            echoFirstTear.spawnPrefab = starNodePrefab;
+            EditorUtility.SetDirty(echoFirstTear);
+
+            GameObject playerProjPrefab = BuildPlayerProjectilePrefab(tearSprite, starNodePrefab);
+            GameObject enemyProjPrefab = BuildEnemyProjectilePrefab(emberSprite);
+            fallbackHymn.projectilePrefab = playerProjPrefab;
+            weepingHymn.projectilePrefab = playerProjPrefab;
+            weepingUpgraded.projectilePrefab = playerProjPrefab;
+            solarHymn.projectilePrefab = playerProjPrefab;
+            choirHymn.projectilePrefab = playerProjPrefab;
+            threadHymn.projectilePrefab = playerProjPrefab;
+            mirageHymn.projectilePrefab = playerProjPrefab;
+            pillarSurgeHymn.projectilePrefab = playerProjPrefab;
+            EditorUtility.SetDirty(fallbackHymn);
+            EditorUtility.SetDirty(weepingHymn);
+            EditorUtility.SetDirty(weepingUpgraded);
+            EditorUtility.SetDirty(solarHymn);
+            EditorUtility.SetDirty(choirHymn);
+            EditorUtility.SetDirty(threadHymn);
+            EditorUtility.SetDirty(mirageHymn);
+            EditorUtility.SetDirty(pillarSurgeHymn);
+
+            GameObject pixieOrbPrefab = BuildSimpleSpritePrefab("Pixie_OrbVisual", pixieSprite, 1200);
+            GameObject dustPickupPrefab = BuildCurrencyPickupPrefab("Pickup_Dust", dustSprite, CurrencyWorldPickup2D.CurrencyKind.CosmicDust, 4);
+            GameObject keyPickupPrefab = BuildCurrencyPickupPrefab("Pickup_Key", keySprite, CurrencyWorldPickup2D.CurrencyKind.AstralKey, 1);
+            GameObject sparkPickupPrefab = BuildCurrencyPickupPrefab("Pickup_Spark", sparkSprite, CurrencyWorldPickup2D.CurrencyKind.ShatterSpark, 1);
+            GameObject heartPickupPrefab = BuildHealthPickupPrefab("Pickup_Heart", heartSprite, 20f);
+            GameObject soulFirePickupPrefab = BuildSoulFirePickupPrefab("Pickup_SoulFire", soulFireSprite, 25f);
+            GameObject bombPrefab = BuildShatterSparkBombPrefab(sparkSprite);
+            GameObject rockPrefab = BuildBreakableRockPrefab("Rock_Breakable", rockSprite, new Color(0.85f, 0.85f, 0.95f), false, heartPickupPrefab, null, null);
+            GameObject tintedRockPrefab = BuildBreakableRockPrefab("Rock_Tinted", rockSprite, new Color(0.45f, 0.88f, 1f), true, null, soulFirePickupPrefab, keyPickupPrefab);
+
+            GameObject relicPedestalPrefab = BuildRelicPedestalPrefab(relicSprite, allRelics, false);
+            GameObject lockedRelicPedestalPrefab = BuildRelicPedestalPrefab(relicSprite, allRelics, true);
+            GameObject portalPrefab = BuildPortalPrefab(portalSprite);
+
+            // Scene HUD / Draft Chest references will be wired on the scene & chest prefab
+            var allDraftHymns = new List<HymnAttackData> { weepingHymn, solarHymn, choirHymn, threadHymn, mirageHymn, pillarSurgeHymn };
+            GameObject draftChestPrefab = BuildDraftChestPrefab(chestSprite, allDraftHymns);
+
+            GameObject voidChaserPrefab = BuildEnemyPrefab("Enemy_VoidChaser", chaserSprite, CosmicEnemyAI2D.EnemyArchetype.VoidChaser, false, 65f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+            GameObject orbitalCasterPrefab = BuildEnemyPrefab("Enemy_OrbitalCaster", casterSprite, CosmicEnemyAI2D.EnemyArchetype.OrbitalCaster, false, 55f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+            GameObject radialPulsarPrefab = BuildEnemyPrefab("Enemy_RadialPulsar", casterSprite, CosmicEnemyAI2D.EnemyArchetype.RadialPulsar, false, 70f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+            GameObject splitterPrefab = BuildSplitterEnemyPrefab("Enemy_FracturedSplitter", chaserSprite, voidChaserPrefab, enemyProjPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+            GameObject minibossPrefab = BuildEnemyPrefab("Miniboss_Echo", casterSprite, CosmicEnemyAI2D.EnemyArchetype.OrbitalCaster, true, 190f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+
+            // 5 God-Themed Floor Bosses
+            GameObject bossSolarisPrefab = BuildBossSolarisPrefab(bossSprite, enemyProjPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab);
+            GameObject bossDeathPrefab = BuildGodAspectBossPrefab("Boss_FracturedEcho", "THE FRACTURED ECHO", GodAspect.Death, bossSprite, new Color(0.55f, 0.75f, 1f), enemyProjPrefab, voidChaserPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab);
+            GameObject bossElementsPrefab = BuildGodAspectBossPrefab("Boss_UnformedChoir", "THE UNFORMED CHOIR", GodAspect.Elements, bossSprite, new Color(0.5f, 0.95f, 0.6f), enemyProjPrefab, null, draftChestPrefab, relicPedestalPrefab, portalPrefab);
+            GameObject bossFatePrefab = BuildGodAspectBossPrefab("Boss_FateWeaver", "THE WEAVER OF THREADS", GodAspect.Fate, bossSprite, new Color(1f, 0.88f, 0.4f), enemyProjPrefab, null, draftChestPrefab, relicPedestalPrefab, portalPrefab);
+            GameObject bossDreamsPrefab = BuildGodAspectBossPrefab("Boss_MirrorOfLonging", "THE MIRROR OF LONGING", GodAspect.Dreams, bossSprite, new Color(0.82f, 0.52f, 1f), enemyProjPrefab, orbitalCasterPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab);
+
+            GameObject lightBridgePrefab = BuildLightBridgePrefab(bridgeSprite);
+            GameObject prayerAltarPrefab = BuildPrayerAltarPrefab(altarSprite, allBlessings);
+            GameObject lavaPrefab = BuildLavaHazardPrefab(lavaSprite);
+
+            GameObject startIsland = BuildIslandPrefab("Island_Start", islandSprite, barrierSprite, rockSprite, RoomType.Start, null, null, null, null, root =>
+            {
+                var guide = CreateWorldLabel(root.transform, "StartFloorControls", new Vector3(0f, -1.65f, 0f), 1.65f, new Color(0.75f, 0.85f, 1f, 0.72f));
+                guide.sortingOrder = -450;
+                guide.text = "WASD: Move   |   Arrows or Mouse: Shoot   |   Space: Dash\nQ/E (L1/R1): Cycle Hymns (Hold: First/Last)   |   G: Bomb   |   R: Active   |   Tab: Echo   |   Esc: Pause";
+            });
+            GameObject stdCross = BuildStandardVariant("Island_Standard_CrossRocks", islandSprite, barrierSprite, rockSprite, new[] { voidChaserPrefab, orbitalCasterPrefab }, lavaPrefab, rockPrefab, tintedRockPrefab, dustPickupPrefab, false, false);
+            GameObject stdLava = BuildStandardVariant("Island_Standard_LavaCorridor", islandSprite, barrierSprite, rockSprite, new[] { orbitalCasterPrefab, radialPulsarPrefab }, lavaPrefab, rockPrefab, tintedRockPrefab, dustPickupPrefab, true, false);
+            GameObject stdSplit = BuildStandardVariant("Island_Standard_SplitEcho", islandSprite, barrierSprite, rockSprite, new[] { splitterPrefab, voidChaserPrefab }, null, rockPrefab, tintedRockPrefab, heartPickupPrefab, false, true);
+            GameObject stdSwarm = BuildStandardVariant("Island_Standard_ChaserSwarm", islandSprite, barrierSprite, rockSprite, new[] { voidChaserPrefab, radialPulsarPrefab }, lavaPrefab, rockPrefab, tintedRockPrefab, dustPickupPrefab, false, false);
+            var standardVariants = new[] { stdCross, stdLava, stdSplit, stdSwarm };
+
+            GameObject minibossIsland = BuildIslandPrefab("Island_Miniboss", islandSprite, barrierSprite, rockSprite, RoomType.Miniboss, new[] { minibossPrefab }, lavaPrefab, null, null);
+            GameObject relicIsland = BuildIslandPrefab("Island_Relic", islandSprite, barrierSprite, rockSprite, RoomType.Relic, null, null, null, lockedRelicPedestalPrefab);
+            GameObject shopIsland = BuildShopIslandPrefab(islandSprite, barrierSprite, rockSprite, allRelics, allPixies, allEchoes);
+            GameObject prayerIsland = BuildIslandPrefab("Island_Prayer", islandSprite, barrierSprite, rockSprite, RoomType.Prayer, null, null, null, prayerAltarPrefab);
+            GameObject secretIsland = BuildIslandPrefab("Island_Secret", islandSprite, barrierSprite, rockSprite, RoomType.Secret, null, null, tintedRockPrefab, relicPedestalPrefab);
+
+            GameObject bossIslandLife = BuildIslandPrefab("Island_Boss_Life", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossSolarisPrefab }, lavaPrefab, null, null);
+            GameObject bossIslandDeath = BuildIslandPrefab("Island_Boss_Death", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossDeathPrefab }, null, null, null);
+            GameObject bossIslandElements = BuildIslandPrefab("Island_Boss_Elements", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossElementsPrefab }, lavaPrefab, null, null);
+            GameObject bossIslandFate = BuildIslandPrefab("Island_Boss_Fate", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossFatePrefab }, null, null, null);
+            GameObject bossIslandDreams = BuildIslandPrefab("Island_Boss_Dreams", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossDreamsPrefab }, null, null, null);
+
+            // 4. Create Scene
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Starfield Void Backdrop
+            GameObject starfieldObj = new GameObject("CosmicStarfield2D");
+            StarfieldBackground2D starfield = starfieldObj.AddComponent<StarfieldBackground2D>();
+            starfield.starSprite = starNodeSprite;
+
+            // Camera
+            GameObject camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            Camera cam = camObj.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 6.8f;
+            cam.backgroundColor = new Color(0.03f, 0.03f, 0.08f, 1f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            camObj.transform.position = new Vector3(0f, 0f, -10f);
+            CosmicCamera2D camCtrl = camObj.AddComponent<CosmicCamera2D>();
+            camCtrl.roomLockMode = true;
+
+            // Player
+            GameObject playerObj = BuildScenePlayer(
+                playerSprite,
+                pixieOrbPrefab,
+                playerProjPrefab,
+                bombPrefab,
+                fallbackHymn,
+                weepingHymn,
+                relic32,
+                pixieLumis,
+                echo32,
+                activePillar,
+                allBlessings
+            );
+            camCtrl.target = playerObj.transform;
+            camCtrl.siblingController = playerObj.GetComponent<SiblingController2D>();
+
+            // Floor Generator (Each God Aspect uses its own themed Boss Island)
+            GameObject genObj = new GameObject("CosmicFloorGenerator2D");
+            CosmicFloorGenerator2D floorGen = genObj.AddComponent<CosmicFloorGenerator2D>();
+            floorGen.roomSpacing = 22f;
+            floorGen.lightBridgePrefab = lightBridgePrefab;
+            var bossByGod = new Dictionary<GodAspect, GameObject>
+            {
+                { GodAspect.Life, bossIslandLife },
+                { GodAspect.Death, bossIslandDeath },
+                { GodAspect.Elements, bossIslandElements },
+                { GodAspect.Fate, bossIslandFate },
+                { GodAspect.Dreams, bossIslandDreams }
+            };
+            floorGen.godThemes = new List<CosmicFloorGenerator2D.GodThemePrefabs>();
+            foreach (var kvp in bossByGod)
+            {
+                floorGen.godThemes.Add(new CosmicFloorGenerator2D.GodThemePrefabs
+                {
+                    god = kvp.Key,
+                    startRoomPrefab = startIsland,
+                    standardRoomPrefabs = standardVariants,
+                    minibossRoomPrefab = minibossIsland,
+                    relicRoomPrefab = relicIsland,
+                    shopRoomPrefab = shopIsland,
+                    prayerRoomPrefab = prayerIsland,
+                    bossRoomPrefab = kvp.Value,
+                    secretRoomPrefab = secretIsland
+                });
+            }
+
+            // Damage Number Spawner & Solar Darkness Manager
+            GameObject fxMgr = new GameObject("CosmicCombatManagers");
+            fxMgr.AddComponent<DamageNumberSpawner>();
+            SolarDarknessManager2D darknessMgr = fxMgr.AddComponent<SolarDarknessManager2D>();
+            darknessMgr.playerHealth = playerObj.GetComponent<CosmicHealth>();
+
+            // HUD Canvas + Minimap + Boss HP Bar + Modal UI + Run Manager
+            BuildHUDAndRunManager(uiWhiteSprite, playerObj, floorGen, darknessMgr, allCharacters, charDeath);
+
+            // Save Scene
+            if (!Directory.Exists("Assets/Scenes")) Directory.CreateDirectory("Assets/Scenes");
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log($"CosmicMythos 2D prototype built and saved to {ScenePath}. Press Play to test!");
+        }
+
+        private static GameObject BuildScenePlayer(
+            Sprite playerSprite,
+            GameObject pixieOrbPrefab,
+            GameObject projPrefab,
+            GameObject bombPrefab,
+            HymnAttackData fallbackHymn,
+            HymnAttackData weepingHymn,
+            EmotionItemData starterRelic,
+            PixieData starterPixie,
+            EchoConsumableData starterEcho,
+            ActiveRelicData starterActive,
+            List<GodBlessingData> allBoons)
+        {
+            GameObject player = new GameObject("Player_Sibling");
+            player.tag = "Player";
+
+            SpriteRenderer sr = player.AddComponent<SpriteRenderer>();
+            sr.sprite = playerSprite;
+            sr.sortingOrder = 1000;
+            player.AddComponent<TopDownYSort>();
+
+            Rigidbody2D rb = player.AddComponent<Rigidbody2D>();
+            rb.gravityScale = 0f;
+            rb.freezeRotation = true;
+
+            CircleCollider2D col = player.AddComponent<CircleCollider2D>();
+            col.radius = 0.35f;
+
+            CosmicHealth health = player.AddComponent<CosmicHealth>();
+            health.isPlayer = true;
+            health.maxHealth = 100f;
+            health.maxSoulFire = 100f;
+            health.startingSoulFire = 25f;
+            health.targetSpriteRenderer = sr;
+
+            player.AddComponent<RunCurrencyWallet>();
+            SiblingStats stats = player.AddComponent<SiblingStats>();
+            stats.basePower = 24f;
+
+            SiblingInventory inv = player.AddComponent<SiblingInventory>();
+            inv.collectedRelics.Add(starterRelic);
+
+            PixieHolder pixie = player.AddComponent<PixieHolder>();
+            pixie.pixieOrbVisualPrefab = pixieOrbPrefab;
+            pixie.equippedPixies.Add(starterPixie);
+
+            HymnDeckController deck = player.AddComponent<HymnDeckController>();
+            deck.starterHymn = fallbackHymn;
+            deck.equippedHymns.Add(new HymnDeckController.RuntimeHymnSlot(fallbackHymn, 0));
+            deck.equippedHymns.Add(new HymnDeckController.RuntimeHymnSlot(weepingHymn, 0));
+            deck.activeSlotIndex = 1;
+
+            EchoHolder echo = player.AddComponent<EchoHolder>();
+            echo.heldEcho = starterEcho;
+
+            ActiveRelicHolder active = player.AddComponent<ActiveRelicHolder>();
+            active.equippedActiveRelic = starterActive;
+            active.currentCharge = starterActive.maxChargeRequirement;
+
+            ShatterSparkDeployer2D deployer = player.AddComponent<ShatterSparkDeployer2D>();
+            deployer.shatterSparkPrefab = bombPrefab;
+
+            SiblingController2D ctrl = player.AddComponent<SiblingController2D>();
+            ctrl.fallbackProjectilePrefab = projPrefab;
+
+            DevotionThresholdManager devMgr = player.AddComponent<DevotionThresholdManager>();
+            devMgr.thresholdBoons = new List<DevotionThresholdManager.DevotionBoonEntry>();
+            for (int i = 0; i < allBoons.Count; i++)
+            {
+                devMgr.thresholdBoons.Add(new DevotionThresholdManager.DevotionBoonEntry
+                {
+                    god = allBoons[i].patronGod,
+                    requiredDevotion = 3,
+                    boonBlessing = allBoons[i]
+                });
+            }
+
+            return player;
+        }
+
+        private static void BuildHUDAndRunManager(
+            Sprite uiWhite,
+            GameObject playerObj,
+            CosmicFloorGenerator2D floorGen,
+            SolarDarknessManager2D darknessMgr,
+            List<SiblingCharacterData> playableCharacters,
+            SiblingCharacterData defaultCharacter)
+        {
+            if (Object.FindFirstObjectByType<EventSystem>() == null)
+            {
+                GameObject esObj = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                esObj.name = "EventSystem";
+            }
+
+            GameObject canvasObj = new GameObject("CosmicHUD_Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas canvas = canvasObj.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = canvasObj.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+
+            // Darkness vignette
+            GameObject vigObj = CreateUIRect("DarknessVignette", canvasObj.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Image vigImg = vigObj.AddComponent<Image>();
+            vigImg.sprite = uiWhite;
+            vigImg.color = new Color(0f, 0f, 0f, 0f);
+            vigImg.raycastTarget = false;
+            darknessMgr.darknessVignetteOverlay = vigImg;
+
+            CosmicHUDController hud = canvasObj.AddComponent<CosmicHUDController>();
+            hud.playerHealth = playerObj.GetComponent<CosmicHealth>();
+            hud.playerInventory = playerObj.GetComponent<SiblingInventory>();
+            hud.playerDeck = playerObj.GetComponent<HymnDeckController>();
+            hud.playerWallet = playerObj.GetComponent<RunCurrencyWallet>();
+            hud.playerEchoHolder = playerObj.GetComponent<EchoHolder>();
+            hud.playerActiveRelic = playerObj.GetComponent<ActiveRelicHolder>();
+            hud.playerStats = playerObj.GetComponent<SiblingStats>();
+
+            // Top-Left: Echo + Dust/Keys/Sparks
+            GameObject topLeft = CreateUIRect("TopLeft_Panel", canvasObj.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(130, -110), new Vector2(240, 190));
+            GameObject echoBox = CreateUIRect("EchoIcon", topLeft.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -30), new Vector2(54, 54));
+            Image echoImg = echoBox.AddComponent<Image>();
+            hud.echoIconImage = echoImg;
+            hud.echoNameText = CreateTMP("EchoText", topLeft.transform, new Vector2(125, -30), new Vector2(160, 32), "1-Use Echo", 20, TextAlignmentOptions.Left);
+            hud.dustText = CreateTMP("DustText", topLeft.transform, new Vector2(115, -75), new Vector2(200, 28), "Dust: 15", 22, TextAlignmentOptions.Left);
+            hud.keysText = CreateTMP("KeysText", topLeft.transform, new Vector2(115, -108), new Vector2(200, 28), "Keys: 1", 22, TextAlignmentOptions.Left);
+            hud.sparksText = CreateTMP("SparksText", topLeft.transform, new Vector2(115, -141), new Vector2(200, 28), "Sparks: 2", 22, TextAlignmentOptions.Left);
+
+            // Top-Center: Floor Banner + Player HP + Soul Fire Health Window + Boss HP Bar
+            hud.chapterTitleText = CreateTMP("FloorBanner", canvasObj.transform, new Vector2(0, -24), new Vector2(520, 34), "FLOOR 1", 22, TextAlignmentOptions.Center, new Vector2(0.5f, 1f));
+            Slider playerHpSlider = CreateBarSlider("PlayerHealthSlider", canvasObj.transform, new Vector2(0.5f, 1f), new Vector2(0, -56), new Vector2(260, 18), new Color(0.85f, 0.25f, 0.35f), uiWhite);
+            hud.healthSlider = playerHpSlider;
+            hud.healthText = CreateTMP("PlayerHPText", playerHpSlider.transform, Vector2.zero, new Vector2(200, 20), "100 / 100", 14, TextAlignmentOptions.Center);
+
+            GameObject soulFireWindow = CreateUIRect("SoulFireHealthWindow", canvasObj.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -80), new Vector2(260, 22));
+            Image sfWindowBg = soulFireWindow.AddComponent<Image>();
+            sfWindowBg.sprite = uiWhite;
+            sfWindowBg.color = new Color(0.05f, 0.08f, 0.18f, 0.85f);
+            Slider soulFireSlider = CreateBarSlider("SoulFireSlider", soulFireWindow.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(252, 16), new Color(0.42f, 0.68f, 1f), uiWhite);
+            hud.soulFireWindowRoot = soulFireWindow;
+            hud.soulFireSlider = soulFireSlider;
+            hud.soulFireText = CreateTMP("SoulFireText", soulFireSlider.transform, Vector2.zero, new Vector2(230, 18), "Soul Fire: 25 / 100", 12, TextAlignmentOptions.Center);
+
+            // Boss Health Bar
+            GameObject bossBarRoot = CreateUIRect("BossHealthBarRoot", canvasObj.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -132), new Vector2(560, 50));
+            BossHealthBarUI bossBarUI = canvasObj.AddComponent<BossHealthBarUI>();
+            bossBarUI.barRoot = bossBarRoot;
+            bossBarUI.bossTitleText = CreateTMP("BossTitle", bossBarRoot.transform, new Vector2(0, 18), new Vector2(540, 28), "SOLARIS, THE BLINDING GRIEF", 22, TextAlignmentOptions.Center);
+            bossBarUI.healthSlider = CreateBarSlider("BossSlider", bossBarRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(520, 20), new Color(0.85f, 0.18f, 0.2f), uiWhite);
+
+            // Top-Right: Minimap + Devotion Panel
+            GameObject minimapPanel = CreateUIRect("MinimapPanel", canvasObj.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-135, -125), new Vector2(230, 210));
+            Image mmBg = minimapPanel.AddComponent<Image>();
+            mmBg.sprite = uiWhite;
+            mmBg.color = new Color(0.05f, 0.07f, 0.14f, 0.8f);
+
+            GameObject tilePrefab = BuildMinimapTilePrefab(uiWhite);
+            CosmicMinimapUI minimap = canvasObj.AddComponent<CosmicMinimapUI>();
+            minimap.floorGenerator = floorGen;
+            minimap.mapContainer = minimapPanel.GetComponent<RectTransform>();
+            minimap.roomTilePrefab = tilePrefab;
+
+            GameObject devPanel = CreateUIRect("DevotionPanel", canvasObj.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-135, -310), new Vector2(230, 150));
+            Image devBg = devPanel.AddComponent<Image>();
+            devBg.sprite = uiWhite;
+            devBg.color = new Color(0.05f, 0.07f, 0.14f, 0.8f);
+            CreateTMP("DevotionHeader", devPanel.transform, new Vector2(0, 55), new Vector2(200, 24), "DEVOTION:", 18, TextAlignmentOptions.Center);
+            hud.lifeDevotionText = CreateTMP("LifeDev", devPanel.transform, new Vector2(0, 28), new Vector2(190, 22), "Life 0", 17, TextAlignmentOptions.Left);
+            hud.lifeDevotionText.color = new Color(0.45f, 0.95f, 0.45f);
+            hud.deathDevotionText = CreateTMP("DeathDev", devPanel.transform, new Vector2(0, 4), new Vector2(190, 22), "Death 0", 17, TextAlignmentOptions.Left);
+            hud.deathDevotionText.color = new Color(0.95f, 0.35f, 0.35f);
+            hud.elementsDevotionText = CreateTMP("ElemDev", devPanel.transform, new Vector2(0, -20), new Vector2(190, 22), "Elements 0", 17, TextAlignmentOptions.Left);
+            hud.elementsDevotionText.color = new Color(0.45f, 0.85f, 1f);
+            hud.fateDevotionText = CreateTMP("FateDev", devPanel.transform, new Vector2(0, -44), new Vector2(190, 22), "Fate 0", 17, TextAlignmentOptions.Left);
+            hud.fateDevotionText.color = new Color(1f, 0.85f, 0.35f);
+            hud.dreamsDevotionText = CreateTMP("DreamsDev", devPanel.transform, new Vector2(0, -68), new Vector2(190, 22), "Dreams 0", 17, TextAlignmentOptions.Left);
+            hud.dreamsDevotionText.color = new Color(0.8f, 0.55f, 1f);
+
+            // Bottom-Left: Fanned Hymn Deck
+            GameObject deckContainer = CreateUIRect("HymnDeckContainer", canvasObj.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(210, 125), new Vector2(360, 160));
+            hud.hymnDeckContainer = deckContainer.transform;
+            hud.hymnSlotUIPrefab = BuildHymnCardSlotUIPrefab(uiWhite);
+            hud.activeHymnChargeBar = CreateBarSlider("ActiveChargeBar", canvasObj.transform, new Vector2(0, 0), new Vector2(210, 26), new Vector2(180, 16), new Color(0.3f, 0.9f, 1f), uiWhite);
+            hud.activeHymnChargeLabel = CreateTMP("ActiveChargeLabel", hud.activeHymnChargeBar.transform, Vector2.zero, new Vector2(180, 20), "3/3 Charges", 13, TextAlignmentOptions.Center);
+
+            // Bottom-Center: Contextual [F] Interaction Prompt
+            GameObject promptObj = CreateUIRect("InteractionPromptPanel", canvasObj.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 56), new Vector2(460, 42));
+            Image promptBg = promptObj.AddComponent<Image>();
+            promptBg.sprite = uiWhite;
+            promptBg.color = new Color(0.05f, 0.07f, 0.16f, 0.88f);
+            InteractionPromptHUD promptHud = canvasObj.AddComponent<InteractionPromptHUD>();
+            promptHud.promptRoot = promptObj;
+            promptHud.promptText = CreateTMP("PromptText", promptObj.transform, Vector2.zero, new Vector2(440, 32), "[F] Interact", 17, TextAlignmentOptions.Center);
+
+            // Modal UIs: Pickup Banner, Hymn Draft, Shop Forge, Pause/Stats, Character Select, Run Summary
+            CosmicModalUIController modal = canvasObj.AddComponent<CosmicModalUIController>();
+
+            GameObject bannerObj = CreateUIRect("PickupBanner", canvasObj.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -195), new Vector2(540, 74));
+            Image bannerBg = bannerObj.AddComponent<Image>();
+            bannerBg.sprite = uiWhite;
+            bannerBg.color = new Color(0.05f, 0.06f, 0.14f, 0.92f);
+            modal.pickupBannerRoot = bannerObj;
+            modal.pickupTitleText = CreateTMP("BannerTitle", bannerObj.transform, new Vector2(0, 14), new Vector2(500, 32), "ITEM ACQUIRED", 24, TextAlignmentOptions.Center);
+            modal.pickupTitleText.color = new Color(1f, 0.88f, 0.4f);
+            modal.pickupSubtitleText = CreateTMP("BannerSubtitle", bannerObj.transform, new Vector2(0, -16), new Vector2(500, 26), "Effect description", 15, TextAlignmentOptions.Center);
+
+            // Draft Panel
+            GameObject draftPanel = CreateModalBackdrop("HymnDraftPanel", canvasObj.transform, uiWhite, new Vector2(760, 380));
+            CreateTMP("DraftHeader", draftPanel.transform, new Vector2(0, 150), new Vector2(600, 36), "CHOOSE A HYMN", 26, TextAlignmentOptions.Center);
+            GameObject draftRow = CreateUIRect("DraftCardRow", draftPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -15), new Vector2(700, 250));
+            HorizontalLayoutGroup hlg = draftRow.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 20f;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            modal.draftPanel = draftPanel;
+            modal.draftCardContainer = draftRow.transform;
+            modal.draftCardPrefab = BuildDraftCardChoicePrefab(uiWhite);
+
+            // Forge Panel
+            GameObject forgePanel = CreateModalBackdrop("ShopForgePanel", canvasObj.transform, uiWhite, new Vector2(640, 440));
+            CreateTMP("ForgeHeader", forgePanel.transform, new Vector2(0, 185), new Vector2(560, 36), "COSMIC FORGE — UPGRADE OR PURGE", 22, TextAlignmentOptions.Center);
+            modal.forgeDustText = CreateTMP("ForgeDust", forgePanel.transform, new Vector2(0, 148), new Vector2(400, 26), "Cosmic Dust: 0", 17, TextAlignmentOptions.Center);
+            GameObject forgeCol = CreateUIRect("ForgeList", forgePanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(580, 260));
+            VerticalLayoutGroup forgeVlg = forgeCol.AddComponent<VerticalLayoutGroup>();
+            forgeVlg.spacing = 8f;
+            forgeVlg.childAlignment = TextAnchor.UpperCenter;
+            modal.forgePanel = forgePanel;
+            modal.forgeCardContainer = forgeCol.transform;
+            modal.forgeSlotPrefab = BuildForgeSlotPrefab(uiWhite);
+            modal.forgeCloseButton = CreateUIButton("CloseForgeBtn", forgePanel.transform, new Vector2(0, -180), new Vector2(160, 38), "Leave Forge", uiWhite);
+
+            // Pause / Stats Panel (Esc)
+            GameObject pausePanel = CreateModalBackdrop("PausePanel", canvasObj.transform, uiWhite, new Vector2(520, 510));
+            CreateTMP("PauseHeader", pausePanel.transform, new Vector2(0, 220), new Vector2(420, 36), "PAUSED — SIBLING STATS", 24, TextAlignmentOptions.Center);
+            modal.pauseStatsText = CreateTMP("PauseStats", pausePanel.transform, new Vector2(0, 55), new Vector2(440, 230), "", 18, TextAlignmentOptions.Center);
+            modal.pauseResumeButton = CreateUIButton("ResumeBtn", pausePanel.transform, new Vector2(0, -85), new Vector2(220, 36), "Resume (Esc)", uiWhite);
+            modal.pauseRestartButton = CreateUIButton("RestartBtn", pausePanel.transform, new Vector2(0, -128), new Vector2(220, 36), "Restart Run", uiWhite);
+            modal.pauseCharSelectButton = CreateUIButton("CharSelBtn", pausePanel.transform, new Vector2(0, -171), new Vector2(220, 36), "Switch Sibling", uiWhite);
+            modal.pausePillarHubButton = CreateUIButton("PillarHubBtn", pausePanel.transform, new Vector2(0, -214), new Vector2(220, 36), "Pillar Hub (Starlight)", uiWhite);
+            modal.pausePanel = pausePanel;
+
+            // Pillar Hub Starlight Upgrades Panel
+            GameObject hubPanel = CreateModalBackdrop("PillarHubPanel", canvasObj.transform, uiWhite, new Vector2(680, 470));
+            CreateTMP("HubHeader", hubPanel.transform, new Vector2(0, 198), new Vector2(560, 36), "THE 5 PILLARS — STARLIGHT UPGRADES", 24, TextAlignmentOptions.Center);
+            modal.hubStarlightText = CreateTMP("HubStarlight", hubPanel.transform, new Vector2(0, 160), new Vector2(420, 28), "Saved Starlight: 0", 18, TextAlignmentOptions.Center);
+            modal.hubStarlightText.color = new Color(0.55f, 0.9f, 1f);
+            GameObject hubCol = CreateUIRect("HubUpgradeList", hubPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(620, 260));
+            VerticalLayoutGroup hubVlg = hubCol.AddComponent<VerticalLayoutGroup>();
+            hubVlg.spacing = 10f;
+            hubVlg.childAlignment = TextAnchor.UpperCenter;
+            modal.pillarHubPanel = hubPanel;
+            modal.hubUpgradeContainer = hubCol.transform;
+            modal.hubUpgradeButtonPrefab = SaveAsPrefab(CreateUIButton("HubUpgPrefab", hubPanel.transform, Vector2.zero, new Vector2(580, 50), "Upgrade", uiWhite).gameObject, PrefabFolder + "/UI_HubUpgradeOption.prefab");
+            modal.hubCloseButton = CreateUIButton("CloseHubBtn", hubPanel.transform, new Vector2(0, -195), new Vector2(180, 38), "Return", uiWhite);
+
+            // Character Select Panel
+            GameObject charPanel = CreateModalBackdrop("CharacterSelectPanel", canvasObj.transform, uiWhite, new Vector2(680, 500));
+            CreateTMP("CharHeader", charPanel.transform, new Vector2(0, 215), new Vector2(560, 36), "CHOOSE YOUR SIBLING", 26, TextAlignmentOptions.Center);
+            GameObject charCol = CreateUIRect("CharList", charPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -15), new Vector2(620, 390));
+            VerticalLayoutGroup charVlg = charCol.AddComponent<VerticalLayoutGroup>();
+            charVlg.spacing = 10f;
+            charVlg.childAlignment = TextAnchor.UpperCenter;
+            modal.characterSelectPanel = charPanel;
+            modal.characterListContainer = charCol.transform;
+            modal.characterButtonPrefab = CreateUIButton("CharOptionPrefab", charPanel.transform, Vector2.zero, new Vector2(580, 66), "Sibling", uiWhite).gameObject;
+            modal.characterButtonPrefab = SaveAsPrefab(modal.characterButtonPrefab, PrefabFolder + "/UI_CharacterOption.prefab");
+            charPanel.SetActive(false);
+
+            // Run Summary Panel (Death / Victory)
+            GameObject sumPanel = CreateModalBackdrop("RunSummaryPanel", canvasObj.transform, uiWhite, new Vector2(580, 370));
+            modal.summaryTitleText = CreateTMP("SumTitle", sumPanel.transform, new Vector2(0, 130), new Vector2(520, 40), "THE COSMOS REBORN", 24, TextAlignmentOptions.Center);
+            modal.summaryBodyText = CreateTMP("SumBody", sumPanel.transform, new Vector2(0, 25), new Vector2(460, 140), "", 19, TextAlignmentOptions.Center);
+            modal.summaryRestartButton = CreateUIButton("SumRestartBtn", sumPanel.transform, new Vector2(-175, -115), new Vector2(155, 42), "New Run", uiWhite);
+            modal.summaryCharSelectButton = CreateUIButton("SumCharBtn", sumPanel.transform, new Vector2(0, -115), new Vector2(155, 42), "Siblings", uiWhite);
+            modal.summaryPillarHubButton = CreateUIButton("SumHubBtn", sumPanel.transform, new Vector2(175, -115), new Vector2(155, 42), "Pillar Hub", uiWhite);
+            modal.runSummaryPanel = sumPanel;
+
+            // Run Manager
+            GameObject runMgrObj = new GameObject("CosmicRunManager");
+            CosmicRunManager runMgr = runMgrObj.AddComponent<CosmicRunManager>();
+            runMgr.floorGenerator = floorGen;
+            runMgr.playerObject = playerObj;
+            runMgr.hudController = hud;
+            runMgr.playableCharacters = playableCharacters;
+            runMgr.selectedCharacter = defaultCharacter;
+        }
+
+        private static GameObject CreateModalBackdrop(string name, Transform parent, Sprite uiWhite, Vector2 size)
+        {
+            GameObject panel = CreateUIRect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            Image bg = panel.AddComponent<Image>();
+            bg.sprite = uiWhite;
+            bg.color = new Color(0.05f, 0.06f, 0.14f, 0.95f);
+            return panel;
+        }
+
+        private static Button CreateUIButton(string name, Transform parent, Vector2 pos, Vector2 size, string label, Sprite uiWhite)
+        {
+            GameObject btnObj = CreateUIRect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+            Image img = btnObj.AddComponent<Image>();
+            img.sprite = uiWhite;
+            img.color = new Color(0.16f, 0.22f, 0.38f, 1f);
+            Button btn = btnObj.AddComponent<Button>();
+            CreateTMP("Text", btnObj.transform, Vector2.zero, size - new Vector2(12, 8), label, 15, TextAlignmentOptions.Center);
+            return btn;
+        }
+
+        private static GameObject BuildDraftCardChoicePrefab(Sprite uiWhite)
+        {
+            GameObject card = new GameObject("DraftCardChoice", typeof(RectTransform), typeof(Image));
+            card.GetComponent<RectTransform>().sizeDelta = new Vector2(205, 240);
+            card.GetComponent<Image>().sprite = uiWhite;
+            card.GetComponent<Image>().color = new Color(0.11f, 0.14f, 0.26f, 1f);
+
+            GameObject art = CreateUIRect("CardArt", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 56), new Vector2(72, 72));
+            art.AddComponent<Image>();
+            CreateTMP("TitleText", card.transform, new Vector2(0, -4), new Vector2(190, 28), "Hymn", 16, TextAlignmentOptions.Center);
+            CreateTMP("MultiplierText", card.transform, new Vector2(0, -34), new Vector2(190, 24), "Power: x1.0", 13, TextAlignmentOptions.Center);
+            CreateTMP("DevotionText", card.transform, new Vector2(0, -58), new Vector2(190, 24), "+1 Death", 12, TextAlignmentOptions.Center);
+
+            Button btn = CreateUIButton("SelectButton", card.transform, new Vector2(0, -94), new Vector2(150, 32), "Draft Hymn", uiWhite);
+            btn.name = "SelectButton";
+            return SaveAsPrefab(card, PrefabFolder + "/UI_DraftCardChoice.prefab");
+        }
+
+        private static GameObject BuildForgeSlotPrefab(Sprite uiWhite)
+        {
+            GameObject row = new GameObject("ForgeSlot", typeof(RectTransform), typeof(Image));
+            row.GetComponent<RectTransform>().sizeDelta = new Vector2(560, 48);
+            row.GetComponent<Image>().sprite = uiWhite;
+            row.GetComponent<Image>().color = new Color(0.11f, 0.14f, 0.24f, 1f);
+
+            CreateTMP("TitleText", row.transform, new Vector2(-130, 0), new Vector2(270, 36), "Hymn (x1.0)", 15, TextAlignmentOptions.Left);
+            Button upg = CreateUIButton("UpgradeButton", row.transform, new Vector2(85, 0), new Vector2(110, 32), "Upgrade", uiWhite);
+            upg.name = "UpgradeButton";
+            Button prg = CreateUIButton("PurgeButton", row.transform, new Vector2(205, 0), new Vector2(110, 32), "Purge", uiWhite);
+            prg.name = "PurgeButton";
+            return SaveAsPrefab(row, PrefabFolder + "/UI_ForgeSlot.prefab");
+        }
+
+        private static GameObject BuildHymnCardSlotUIPrefab(Sprite uiWhite)
+        {
+            GameObject root = new GameObject("HymnCardSlotUI", typeof(RectTransform), typeof(Image));
+            RectTransform rt = root.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(90, 128);
+            root.GetComponent<Image>().sprite = uiWhite;
+            root.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.22f, 0.95f);
+
+            GameObject frame = CreateUIRect("ActiveFrame", root.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(8, 8));
+            Image frameImg = frame.AddComponent<Image>();
+            frameImg.sprite = uiWhite;
+            frameImg.color = new Color(0.3f, 0.95f, 1f, 0.45f);
+
+            GameObject art = CreateUIRect("CardIcon", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(56, 56));
+            art.AddComponent<Image>();
+
+            CreateTMP("TitleText", root.transform, new Vector2(0, -34), new Vector2(84, 24), "Hymn", 11, TextAlignmentOptions.Center);
+            CreateTMP("ChargeText", root.transform, new Vector2(0, -52), new Vector2(84, 18), "3/3", 11, TextAlignmentOptions.Center);
+
+            return SaveAsPrefab(root, PrefabFolder + "/UI_HymnCardSlot.prefab");
+        }
+
+        private static GameObject BuildMinimapTilePrefab(Sprite uiWhite)
+        {
+            GameObject tile = new GameObject("MinimapTile", typeof(RectTransform), typeof(Image));
+            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(17, 17);
+            tile.GetComponent<Image>().sprite = uiWhite;
+
+            TextMeshProUGUI txt = CreateTMP("Label", tile.transform, Vector2.zero, new Vector2(16, 16), "", 8, TextAlignmentOptions.Center);
+            txt.color = Color.black;
+
+            return SaveAsPrefab(tile, PrefabFolder + "/UI_MinimapTile.prefab");
+        }
+
+        private static Slider CreateBarSlider(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color fillColor, Sprite whiteSprite)
+        {
+            GameObject root = CreateUIRect(name, parent, anchor, anchor, pos, size);
+            Image bg = root.AddComponent<Image>();
+            bg.sprite = whiteSprite;
+            bg.color = new Color(0.1f, 0.1f, 0.15f, 0.9f);
+
+            GameObject fillArea = CreateUIRect("Fill Area", root.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-4, -4));
+            GameObject fill = CreateUIRect("Fill", fillArea.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Image fillImg = fill.AddComponent<Image>();
+            fillImg.sprite = whiteSprite;
+            fillImg.color = fillColor;
+
+            Slider slider = root.AddComponent<Slider>();
+            slider.interactable = false;
+            slider.transition = Selectable.Transition.None;
+            slider.fillRect = fill.GetComponent<RectTransform>();
+            slider.targetGraphic = fillImg;
+            return slider;
+        }
+
+        private static GameObject CreateUIRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 sizeDelta)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = sizeDelta;
+            return go;
+        }
+
+        private static TextMeshProUGUI CreateTMP(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, TextAlignmentOptions align, Vector2? anchor = null)
+        {
+            Vector2 a = anchor ?? new Vector2(0.5f, 0.5f);
+            GameObject go = CreateUIRect(name, parent, a, a, pos, size);
+            TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.alignment = align;
+            tmp.color = Color.white;
+            return tmp;
+        }
+
+        private static GameObject BuildStarNodePrefab(Sprite sprite, Material beamMat)
+        {
+            GameObject go = new GameObject("StarNode");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 1000;
+            go.AddComponent<TopDownYSort>();
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.6f;
+
+            StarNodeTether2D tether = go.AddComponent<StarNodeTether2D>();
+            tether.constellationBeamMaterial = beamMat;
+            return SaveAsPrefab(go, PrefabFolder + "/StarNode.prefab");
+        }
+
+        private static GameObject BuildPlayerProjectilePrefab(Sprite sprite, GameObject starNodePrefab)
+        {
+            GameObject go = new GameObject("WeepingStar_Projectile");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 1500;
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.25f;
+
+            CosmicProjectile2D proj = go.AddComponent<CosmicProjectile2D>();
+            proj.starNodePrefab = starNodePrefab;
+            return SaveAsPrefab(go, PrefabFolder + "/WeepingStar_Projectile.prefab");
+        }
+
+        private static GameObject BuildEnemyProjectilePrefab(Sprite sprite)
+        {
+            GameObject go = new GameObject("Enemy_EmberProjectile");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 1490;
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.2f;
+
+            go.AddComponent<EnemyProjectile2D>();
+            return SaveAsPrefab(go, PrefabFolder + "/Enemy_EmberProjectile.prefab");
+        }
+
+        private static GameObject BuildEnemyPrefab(
+            string name,
+            Sprite sprite,
+            CosmicEnemyAI2D.EnemyArchetype archetype,
+            bool isMiniboss,
+            float maxHp,
+            GameObject enemyProj,
+            GameObject draftChest,
+            GameObject dustDrop,
+            GameObject keyDrop,
+            GameObject sparkDrop,
+            GameObject soulFireDrop,
+            GameObject heartDrop)
+        {
+            GameObject go = new GameObject(name);
+            go.tag = "Enemy";
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 1000;
+            go.AddComponent<TopDownYSort>();
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = isMiniboss ? 0.65f : 0.45f;
+
+            CosmicHealth hp = go.AddComponent<CosmicHealth>();
+            hp.maxHealth = maxHp;
+            hp.targetSpriteRenderer = sr;
+
+            CosmicEnemyAI2D ai = go.AddComponent<CosmicEnemyAI2D>();
+            ai.archetype = archetype;
+            ai.isMiniboss = isMiniboss;
+            ai.enemyProjectilePrefab = enemyProj;
+            ai.hymnDraftChestPrefab = draftChest;
+            if (isMiniboss)
+            {
+                go.transform.localScale = Vector3.one * 1.35f;
+                ai.radialOrFanCount = 7;
+            }
+
+            EnemyLootDropper2D loot = go.AddComponent<EnemyLootDropper2D>();
+            loot.cosmicDustPickupPrefab = dustDrop;
+            loot.astralKeyPickupPrefab = keyDrop;
+            loot.shatterSparkPickupPrefab = sparkDrop;
+            loot.soulFirePickupPrefab = soulFireDrop;
+            loot.heartPickupPrefab = heartDrop;
+
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildBossSolarisPrefab(
+            Sprite sprite,
+            GameObject enemyProj,
+            GameObject draftChest,
+            GameObject relicPedestal,
+            GameObject portal)
+        {
+            GameObject go = new GameObject("Boss_Solaris");
+            go.tag = "Enemy";
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 1000;
+            go.AddComponent<TopDownYSort>();
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.9f;
+
+            CosmicHealth hp = go.AddComponent<CosmicHealth>();
+            hp.maxHealth = 900f;
+            hp.targetSpriteRenderer = sr;
+
+            SolarisBossAI2D bossAI = go.AddComponent<SolarisBossAI2D>();
+            bossAI.enemyProjectilePrefab = enemyProj;
+
+            FloorBossPortal2D bossPortal = go.AddComponent<FloorBossPortal2D>();
+            bossPortal.hymnDraftChestPrefab = draftChest;
+            bossPortal.bossRelicPedestalPrefab = relicPedestal;
+            bossPortal.ascensionPortalPrefab = portal;
+
+            return SaveAsPrefab(go, PrefabFolder + "/Boss_Solaris.prefab");
+        }
+
+        private static GameObject BuildGodAspectBossPrefab(
+            string prefabName,
+            string displayName,
+            GodAspect aspect,
+            Sprite sprite,
+            Color tint,
+            GameObject enemyProj,
+            GameObject summonMinion,
+            GameObject draftChest,
+            GameObject relicPedestal,
+            GameObject portal)
+        {
+            GameObject go = new GameObject(prefabName);
+            go.tag = "Enemy";
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = tint;
+            sr.sortingOrder = 1000;
+            go.AddComponent<TopDownYSort>();
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.9f;
+
+            CosmicHealth hp = go.AddComponent<CosmicHealth>();
+            hp.maxHealth = 820f;
+            hp.targetSpriteRenderer = sr;
+
+            GodAspectBossAI2D bossAI = go.AddComponent<GodAspectBossAI2D>();
+            bossAI.bossDisplayName = displayName;
+            bossAI.godAspect = aspect;
+            bossAI.enemyProjectilePrefab = enemyProj;
+            bossAI.summonMinionPrefab = summonMinion;
+
+            FloorBossPortal2D bossPortal = go.AddComponent<FloorBossPortal2D>();
+            bossPortal.hymnDraftChestPrefab = draftChest;
+            bossPortal.bossRelicPedestalPrefab = relicPedestal;
+            bossPortal.ascensionPortalPrefab = portal;
+
+            return SaveAsPrefab(go, $"{PrefabFolder}/{prefabName}.prefab");
+        }
+
+        private static GameObject BuildIslandPrefab(
+            string name,
+            Sprite islandSprite,
+            Sprite barrierSprite,
+            Sprite rockSprite,
+            RoomType type,
+            GameObject[] enemies,
+            GameObject lavaPrefab,
+            GameObject rockPrefab,
+            GameObject centerFeaturePrefab,
+            System.Action<GameObject> postCustomize = null)
+        {
+            GameObject root = new GameObject(name);
+            SpriteRenderer floorSr = root.AddComponent<SpriteRenderer>();
+            floorSr.sprite = islandSprite;
+            floorSr.sortingOrder = -500;
+            root.transform.localScale = new Vector3(1.8f, 1.8f, 1f);
+
+            BoxCollider2D trigger = root.AddComponent<BoxCollider2D>();
+            trigger.isTrigger = true;
+            trigger.size = new Vector2(6.8f, 4.8f);
+
+            IslandCombatController2D combat = root.AddComponent<IslandCombatController2D>();
+            combat.roomType = type;
+            combat.enemyPrefabs = enemies ?? new GameObject[0];
+
+            RoomDoorways2D doorways = root.AddComponent<RoomDoorways2D>();
+
+            // Permanent corner perimeter walls (keeps player & tears inside room except at N/S/E/W doorways)
+            CreatePerimeterWallSegment(root.transform, "Wall_TL", new Vector2(-2.35f, 2.85f), new Vector2(3.3f, 0.35f));
+            CreatePerimeterWallSegment(root.transform, "Wall_TR", new Vector2(2.35f, 2.85f), new Vector2(3.3f, 0.35f));
+            CreatePerimeterWallSegment(root.transform, "Wall_BL", new Vector2(-2.35f, -2.85f), new Vector2(3.3f, 0.35f));
+            CreatePerimeterWallSegment(root.transform, "Wall_BR", new Vector2(2.35f, -2.85f), new Vector2(3.3f, 0.35f));
+            CreatePerimeterWallSegment(root.transform, "Wall_LT", new Vector2(-3.85f, 1.75f), new Vector2(0.35f, 2.2f));
+            CreatePerimeterWallSegment(root.transform, "Wall_LB", new Vector2(-3.85f, -1.75f), new Vector2(0.35f, 2.2f));
+            CreatePerimeterWallSegment(root.transform, "Wall_RT", new Vector2(3.85f, 1.75f), new Vector2(0.35f, 2.2f));
+            CreatePerimeterWallSegment(root.transform, "Wall_RB", new Vector2(3.85f, -1.75f), new Vector2(0.35f, 2.2f));
+
+            // 4 Cardinal Doorway Edges (N, S, E, W)
+            doorways.north = CreateCardinalEdge(root.transform, "North", new Vector3(0f, 2.85f, 0f), new Vector2(1.4f, 0.4f), barrierSprite, rockSprite);
+            doorways.south = CreateCardinalEdge(root.transform, "South", new Vector3(0f, -2.85f, 0f), new Vector2(1.4f, 0.4f), barrierSprite, rockSprite);
+            doorways.east = CreateCardinalEdge(root.transform, "East", new Vector3(3.85f, 0f, 0f), new Vector2(0.4f, 1.3f), barrierSprite, rockSprite);
+            doorways.west = CreateCardinalEdge(root.transform, "West", new Vector3(-3.85f, 0f, 0f), new Vector2(0.4f, 1.3f), barrierSprite, rockSprite);
+
+            combat.pillarBarriers = new[]
+            {
+                doorways.north.combatBarrier,
+                doorways.south.combatBarrier,
+                doorways.east.combatBarrier,
+                doorways.west.combatBarrier
+            };
+
+            if (enemies != null && enemies.Length > 0)
+            {
+                Vector3[] spawns =
+                {
+                    new Vector3(-2.1f, 1.3f, 0f),
+                    new Vector3(2.1f, 1.3f, 0f),
+                    new Vector3(2.1f, -1.3f, 0f),
+                    new Vector3(-2.1f, -1.3f, 0f)
+                };
+                int count = (type == RoomType.Boss || type == RoomType.Miniboss) ? 1 : spawns.Length;
+                combat.spawnPoints = new Transform[count];
+                for (int i = 0; i < count; i++)
+                {
+                    GameObject sp = new GameObject($"SpawnPoint_{i}");
+                    sp.transform.SetParent(root.transform, false);
+                    sp.transform.localPosition = (type == RoomType.Boss || type == RoomType.Miniboss) ? Vector3.zero : spawns[i];
+                    combat.spawnPoints[i] = sp.transform;
+                }
+            }
+
+            if (rockPrefab != null)
+            {
+                Vector3[] rockOffsets =
+                {
+                    new Vector3(-1.3f, 0.9f, 0f),
+                    new Vector3(1.3f, 0.9f, 0f),
+                    new Vector3(1.3f, -0.9f, 0f),
+                    new Vector3(-1.3f, -0.9f, 0f)
+                };
+                for (int i = 0; i < rockOffsets.Length; i++)
+                {
+                    GameObject rk = Object.Instantiate(rockPrefab, root.transform);
+                    rk.transform.localPosition = rockOffsets[i];
+                }
+            }
+
+            if (lavaPrefab != null)
+            {
+                GameObject lava = Object.Instantiate(lavaPrefab, root.transform);
+                lava.transform.localPosition = new Vector3(-2.2f, 0.35f, 0f);
+            }
+
+            if (centerFeaturePrefab != null)
+            {
+                if (type == RoomType.Standard)
+                {
+                    combat.clearRewardPrefab = centerFeaturePrefab;
+                }
+                else
+                {
+                    GameObject feature = Object.Instantiate(centerFeaturePrefab, root.transform);
+                    feature.transform.localPosition = Vector3.zero;
+                }
+            }
+
+            postCustomize?.Invoke(root);
+            return SaveAsPrefab(root, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static void CreatePerimeterWallSegment(Transform parent, string wallName, Vector2 localPos, Vector2 size)
+        {
+            GameObject wall = new GameObject(wallName);
+            wall.tag = "Environment";
+            wall.transform.SetParent(parent, false);
+            wall.transform.localPosition = localPos;
+            BoxCollider2D col = wall.AddComponent<BoxCollider2D>();
+            col.size = size;
+        }
+
+        private static RoomDoorways2D.CardinalEdge CreateCardinalEdge(
+            Transform parent,
+            string dirName,
+            Vector3 localPos,
+            Vector2 colliderSize,
+            Sprite barrierSprite,
+            Sprite rockSprite)
+        {
+            var edge = new RoomDoorways2D.CardinalEdge();
+
+            GameObject solid = new GameObject($"SolidWall_{dirName}");
+            solid.tag = "Environment";
+            solid.transform.SetParent(parent, false);
+            solid.transform.localPosition = localPos;
+            BoxCollider2D solidCol = solid.AddComponent<BoxCollider2D>();
+            solidCol.size = colliderSize;
+            SpriteRenderer solidSr = solid.AddComponent<SpriteRenderer>();
+            solidSr.sprite = rockSprite;
+            solidSr.color = new Color(0.25f, 0.22f, 0.34f, 0.9f);
+            solidSr.sortingOrder = 450;
+            edge.solidWall = solid;
+
+            GameObject bar = new GameObject($"PillarBarrier_{dirName}");
+            bar.transform.SetParent(parent, false);
+            bar.transform.localPosition = localPos;
+            SpriteRenderer bsr = bar.AddComponent<SpriteRenderer>();
+            bsr.sprite = barrierSprite;
+            bsr.sortingOrder = 500;
+            BoxCollider2D bcol = bar.AddComponent<BoxCollider2D>();
+            bcol.size = colliderSize;
+            edge.combatBarrier = bar;
+
+            GameObject secObj = new GameObject($"SecretWall_{dirName}");
+            secObj.tag = "Environment";
+            secObj.transform.SetParent(parent, false);
+            secObj.transform.localPosition = localPos;
+            SpriteRenderer ssr = secObj.AddComponent<SpriteRenderer>();
+            ssr.sprite = rockSprite;
+            ssr.color = new Color(0.45f, 0.42f, 0.58f, 1f);
+            ssr.sortingOrder = 460;
+            BoxCollider2D scol = secObj.AddComponent<BoxCollider2D>();
+            scol.size = colliderSize;
+            edge.secretWall = secObj.AddComponent<SecretWallBarrier2D>();
+            secObj.SetActive(false);
+
+            GameObject keyObj = new GameObject($"KeyDoor_{dirName}");
+            keyObj.transform.SetParent(parent, false);
+            keyObj.transform.localPosition = localPos;
+            SpriteRenderer ksr = keyObj.AddComponent<SpriteRenderer>();
+            ksr.sprite = barrierSprite;
+            ksr.color = new Color(1f, 0.82f, 0.22f, 1f);
+            ksr.sortingOrder = 510;
+            BoxCollider2D kcol = keyObj.AddComponent<BoxCollider2D>();
+            kcol.size = colliderSize;
+            edge.keyLockDoor = keyObj.AddComponent<KeyLockedDoor2D>();
+            keyObj.SetActive(false);
+
+            return edge;
+        }
+
+        private static GameObject BuildShopIslandPrefab(Sprite islandSprite, Sprite barrierSprite, Sprite rockSprite, List<EmotionItemData> relics, List<PixieData> pixies, List<EchoConsumableData> echoes)
+        {
+            return BuildIslandPrefab("Island_Shop", islandSprite, barrierSprite, rockSprite, RoomType.Shop, null, null, null, null, instance =>
+            {
+                instance.AddComponent<ShopForgeController>();
+                BoxCollider2D forgeCol = instance.AddComponent<BoxCollider2D>();
+                forgeCol.isTrigger = true;
+                forgeCol.size = new Vector2(1.8f, 1.8f);
+                CreateWorldLabel(instance.transform, "ForgeLabel", new Vector3(0f, -1.2f, 0f), 2.1f, new Color(0.6f, 0.9f, 1f)).text = "Cosmic Forge [F]\n(Floor 2+)";
+
+                GameObject rerollObj = new GameObject("ShopRerollAltar");
+                rerollObj.transform.SetParent(instance.transform, false);
+                rerollObj.transform.localPosition = new Vector3(-2.3f, -1.1f, 0f);
+                CircleCollider2D rerollCol = rerollObj.AddComponent<CircleCollider2D>();
+                rerollCol.isTrigger = true;
+                rerollCol.radius = 0.7f;
+                ShopRerollAltar2D reroll = rerollObj.AddComponent<ShopRerollAltar2D>();
+                reroll.worldLabel = CreateWorldLabel(rerollObj.transform, "RerollLabel", new Vector3(0f, 0.7f, 0f), 2.1f, new Color(1f, 0.85f, 0.4f));
+
+                var types = new[]
+                {
+                    ShopPedestalVending2D.MerchandiseType.Relic,
+                    ShopPedestalVending2D.MerchandiseType.Pixie,
+                    ShopPedestalVending2D.MerchandiseType.EchoConsumable,
+                    ShopPedestalVending2D.MerchandiseType.SoulFire
+                };
+                for (int i = 0; i < types.Length; i++)
+                {
+                    GameObject ped = new GameObject($"ShopPedestal_{i}");
+                    ped.transform.SetParent(instance.transform, false);
+                    ped.transform.localPosition = new Vector3((i - 1.5f) * 1.2f, 0.55f, 0f);
+                    CircleCollider2D col = ped.AddComponent<CircleCollider2D>();
+                    col.isTrigger = true;
+                    col.radius = 0.7f;
+
+                    ShopPedestalVending2D vend = ped.AddComponent<ShopPedestalVending2D>();
+                    vend.merchandiseType = types[i];
+                    vend.relicPool = new List<EmotionItemData>(relics);
+                    vend.pixiePool = new List<PixieData>(pixies);
+                    vend.echoPool = new List<EchoConsumableData>(echoes);
+
+                    GameObject anchor = new GameObject("DisplayAnchor");
+                    anchor.transform.SetParent(ped.transform, false);
+                    anchor.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+                    SpriteRenderer iconSr = anchor.AddComponent<SpriteRenderer>();
+                    iconSr.sortingOrder = 920;
+                    vend.displayAnchor = anchor.transform;
+                    vend.displayIconRenderer = iconSr;
+
+                    vend.worldNameText = CreateWorldLabel(ped.transform, "NameTag", new Vector3(0f, 0.85f, 0f), 2.4f, Color.white);
+                    vend.worldPriceText = CreateWorldLabel(ped.transform, "PriceTag", new Vector3(0f, -0.55f, 0f), 2.2f, new Color(1f, 0.85f, 0.25f));
+                }
+            });
+        }
+
+        private static TextMeshPro CreateWorldLabel(Transform parent, string name, Vector3 localPos, float fontSize, Color color)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            TextMeshPro tmp = go.AddComponent<TextMeshPro>();
+            tmp.fontSize = fontSize;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = color;
+            tmp.sortingOrder = 1500;
+            return tmp;
+        }
+
+        private static GameObject BuildStandardVariant(
+            string name,
+            Sprite islandSprite,
+            Sprite barrierSprite,
+            Sprite rockSprite,
+            GameObject[] enemies,
+            GameObject lavaPrefab,
+            GameObject rockPrefab,
+            GameObject tintedRockPrefab,
+            GameObject rewardDrop,
+            bool doubleLava,
+            bool centerTintedRock)
+        {
+            return BuildIslandPrefab(name, islandSprite, barrierSprite, rockSprite, RoomType.Standard, enemies, lavaPrefab, rockPrefab, rewardDrop, root =>
+            {
+                if (doubleLava && lavaPrefab != null)
+                {
+                    GameObject lava2 = Object.Instantiate(lavaPrefab, root.transform);
+                    lava2.transform.localPosition = new Vector3(2.2f, -0.35f, 0f);
+                }
+                if (centerTintedRock && tintedRockPrefab != null)
+                {
+                    GameObject tinted = Object.Instantiate(tintedRockPrefab, root.transform);
+                    tinted.transform.localPosition = new Vector3(0f, 0.2f, 0f);
+                }
+            });
+        }
+
+        private static GameObject BuildSplitterEnemyPrefab(
+            string name,
+            Sprite sprite,
+            GameObject splitChildPrefab,
+            GameObject enemyProj,
+            GameObject dustDrop,
+            GameObject keyDrop,
+            GameObject sparkDrop,
+            GameObject soulFireDrop,
+            GameObject heartDrop)
+        {
+            GameObject prefab = BuildEnemyPrefab(name, sprite, CosmicEnemyAI2D.EnemyArchetype.VoidChaser, false, 95f, enemyProj, null, dustDrop, keyDrop, sparkDrop, soulFireDrop, heartDrop);
+            GameObject instance = Object.Instantiate(prefab);
+            instance.name = name;
+            instance.transform.localScale = Vector3.one * 1.25f;
+            SplittingEnemy2D split = instance.AddComponent<SplittingEnemy2D>();
+            split.splitChildPrefab = splitChildPrefab;
+            split.remainingSplits = 1;
+            GameObject saved = SaveAsPrefab(instance, $"{PrefabFolder}/{name}.prefab");
+            return saved;
+        }
+
+        private static SiblingCharacterData CreateSiblingAsset(
+            string assetName,
+            string displayName,
+            GodAspect aspect,
+            string tagline,
+            Color tint,
+            float maxHp,
+            float soulFire,
+            float power,
+            float cadence,
+            float velocity,
+            float reach,
+            float moveSpeed,
+            float agility,
+            int bonusCharges,
+            HymnAttackData starterHymn,
+            HymnAttackData extraHymn,
+            EmotionItemData relic,
+            PixieData pixie,
+            ActiveRelicData activeRelic,
+            EchoConsumableData echo)
+        {
+            var data = CreateOrReplaceAsset<SiblingCharacterData>($"{DataFolder}/{assetName}.asset");
+            data.siblingName = displayName;
+            data.aspect = aspect;
+            data.loreTagline = tagline;
+            data.characterTint = tint;
+            data.startingMaxHealth = maxHp;
+            data.startingSoulFire = soulFire;
+            data.basePower = power;
+            data.baseCadence = cadence;
+            data.baseVelocity = velocity;
+            data.baseReach = reach;
+            data.baseMoveSpeed = moveSpeed;
+            data.baseAgility = agility;
+            data.baseBonusCharges = bonusCharges;
+            data.starterHymn = starterHymn;
+            data.extraStartingHymns = extraHymn != null ? new List<HymnAttackData> { extraHymn } : new List<HymnAttackData>();
+            data.startingRelics = relic != null ? new List<EmotionItemData> { relic } : new List<EmotionItemData>();
+            data.startingPixie = pixie;
+            data.startingActiveRelic = activeRelic;
+            data.startingEcho = echo;
+            EditorUtility.SetDirty(data);
+            return data;
+        }
+
+        private static GameObject BuildLightBridgePrefab(Sprite sprite)
+        {
+            GameObject go = new GameObject("LightBridge");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = -400;
+            go.transform.localScale = new Vector3(1.6f, 6.0f, 1f);
+
+            // Side rails keep the player cleanly on the bridge between rooms without protruding inside rooms
+            CreatePerimeterWallSegment(go.transform, "BridgeRail_Left", new Vector2(-0.85f, 0f), new Vector2(0.18f, 1.2f));
+            CreatePerimeterWallSegment(go.transform, "BridgeRail_Right", new Vector2(0.85f, 0f), new Vector2(0.18f, 1.2f));
+
+            return SaveAsPrefab(go, PrefabFolder + "/LightBridge.prefab");
+        }
+
+        private static GameObject BuildSimpleSpritePrefab(string name, Sprite sprite, int sortingOrder)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildCurrencyPickupPrefab(string name, Sprite sprite, CurrencyWorldPickup2D.CurrencyKind kind, int amount)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 800;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.4f;
+            CurrencyWorldPickup2D p = go.AddComponent<CurrencyWorldPickup2D>();
+            p.kind = kind;
+            p.amount = amount;
+            go.AddComponent<WorldPickupBob2D>();
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildSoulFirePickupPrefab(string name, Sprite sprite, float amount)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 800;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.45f;
+            SoulFirePickup2D p = go.AddComponent<SoulFirePickup2D>();
+            p.soulFireAmount = amount;
+            go.AddComponent<WorldPickupBob2D>();
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildHealthPickupPrefab(string name, Sprite sprite, float amount)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 800;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.45f;
+            HealthPickup2D p = go.AddComponent<HealthPickup2D>();
+            p.healAmount = amount;
+            go.AddComponent<WorldPickupBob2D>();
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildBreakableRockPrefab(
+            string name,
+            Sprite sprite,
+            Color tint,
+            bool isTinted,
+            GameObject optionalLoot,
+            GameObject guaranteedSoulFire,
+            GameObject guaranteedKey)
+        {
+            GameObject go = new GameObject(name);
+            go.tag = "Environment";
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = tint;
+            sr.sortingOrder = 500;
+            go.AddComponent<TopDownYSort>().isStaticProp = true;
+            BoxCollider2D col = go.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(0.85f, 0.85f);
+            BreakableRock2D rock = go.AddComponent<BreakableRock2D>();
+            rock.isTintedRock = isTinted;
+            rock.optionalLootDropPrefab = optionalLoot;
+            rock.guaranteedSoulFirePrefab = guaranteedSoulFire;
+            rock.guaranteedKeyPrefab = guaranteedKey;
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildShatterSparkBombPrefab(Sprite sprite)
+        {
+            GameObject go = new GameObject("ShatterSpark_Bomb");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 900;
+            go.AddComponent<ShatterSparkExplosive2D>();
+            return SaveAsPrefab(go, PrefabFolder + "/ShatterSpark_Bomb.prefab");
+        }
+
+        private static GameObject BuildRelicPedestalPrefab(Sprite sprite, List<EmotionItemData> relicPool, bool requiresKey)
+        {
+            string name = requiresKey ? "Pedestal_Relic_Locked" : "Pedestal_Relic";
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 900;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.7f;
+            RelicWorldPickup2D p = go.AddComponent<RelicWorldPickup2D>();
+            p.randomRelicPool = new List<EmotionItemData>(relicPool);
+            p.requiresAstralKey = requiresKey;
+            go.AddComponent<WorldPickupBob2D>();
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
+        private static GameObject BuildPrayerAltarPrefab(Sprite sprite, List<GodBlessingData> blessings)
+        {
+            GameObject go = new GameObject("Altar_Prayer");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 900;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.9f;
+            PrayerAltarController2D altar = go.AddComponent<PrayerAltarController2D>();
+            altar.allBlessings = blessings;
+            CreateWorldLabel(go.transform, "AltarPrompt", new Vector3(0f, 1.05f, 0f), 2.3f, new Color(0.85f, 0.65f, 1f)).text = "Prayer Altar [F]\n(-25 Life -> Blessing)";
+            return SaveAsPrefab(go, PrefabFolder + "/Altar_Prayer.prefab");
+        }
+
+        private static GameObject BuildLavaHazardPrefab(Sprite sprite)
+        {
+            GameObject go = new GameObject("Hazard_LavaFissure");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = -200;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.55f;
+            go.AddComponent<ArenaHazard2D>();
+            return SaveAsPrefab(go, PrefabFolder + "/Hazard_LavaFissure.prefab");
+        }
+
+        private static GameObject BuildDraftChestPrefab(Sprite sprite, List<HymnAttackData> pool)
+        {
+            GameObject go = new GameObject("DraftChest_Hymn");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 900;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.8f;
+            HymnDraftChest2D chest = go.AddComponent<HymnDraftChest2D>();
+            chest.availableHymnPool = pool;
+            go.AddComponent<WorldPickupBob2D>().bobAmplitude = 0.05f;
+            return SaveAsPrefab(go, PrefabFolder + "/DraftChest_Hymn.prefab");
+        }
+
+        private static GameObject BuildPortalPrefab(Sprite sprite)
+        {
+            GameObject go = new GameObject("Portal_Ascension");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 950;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.8f;
+            go.AddComponent<FloorPortalTrigger2D>();
+            return SaveAsPrefab(go, PrefabFolder + "/Portal_Ascension.prefab");
+        }
+
+        private static GameObject SaveAsPrefab(GameObject source, string path)
+        {
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(source, path);
+            Object.DestroyImmediate(source);
+            return prefab;
+        }
+
+        private static T CreateOrReplaceAsset<T>(string path) where T : ScriptableObject
+        {
+            T existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing != null) return existing;
+
+            T instance = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(instance, path);
+            return instance;
+        }
+
+        private static Material CreateBeamMaterial()
+        {
+            string path = RootFolder + "/StarBeamMat.mat";
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find("Sprites/Default");
+            Material mat = new Material(shader);
+            mat.color = new Color(0.88f, 0.96f, 1f, 0.95f);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        private static Sprite CreatePixelSprite(string name, int width, int height, System.Action<Texture2D, int, int> drawer)
+        {
+            string pngPath = $"{SpriteFolder}/{name}.png";
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            Color[] clear = new Color[width * height];
+            tex.SetPixels(clear);
+            drawer(tex, width, height);
+            tex.Apply();
+
+            File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceUpdate);
+
+            TextureImporter importer = AssetImporter.GetAtPath(pngPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.filterMode = FilterMode.Point;
+                importer.spritePixelsPerUnit = 16;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(pngPath);
+        }
+
+        // --- Pixel Art Procedural Drawers ---
+        private static void DrawOctagonIsland(Texture2D t, int w, int h)
+        {
+            Vector2 c = new Vector2(w * 0.5f, h * 0.5f);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = Mathf.Abs(x - c.x) / (w * 0.46f);
+                    float ny = Mathf.Abs(y - c.y) / (h * 0.44f);
+                    float oct = Mathf.Max(nx, ny, (nx + ny) * 0.72f);
+                    if (oct <= 1.0f)
+                    {
+                        Color col = (oct > 0.92f) ? new Color(0.18f, 0.14f, 0.25f) : new Color(0.11f, 0.09f, 0.16f);
+                        if (((x * 13 + y * 7) % 47) == 0 && oct < 0.85f) col = new Color(0.17f, 0.13f, 0.22f);
+                        t.SetPixel(x, y, col);
+                    }
+                }
+            }
+        }
+
+        private static void DrawSilverBridge(Texture2D t, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    if (x == 2 || x == w - 3 || (x > 2 && x < w - 3 && ((x + y) % 6 == 0 || (x - y + 32) % 6 == 0)))
+                        t.SetPixel(x, y, new Color(0.75f, 0.85f, 1f, 0.9f));
+                    else if (x > 2 && x < w - 3)
+                        t.SetPixel(x, y, new Color(0.25f, 0.3f, 0.45f, 0.5f));
+        }
+
+        private static void DrawPillarBarrier(Texture2D t, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+                for (int x = 2; x < w - 2; x++)
+                    t.SetPixel(x, y, (x > 4 && x < w - 5) ? new Color(0.85f, 0.98f, 1f, 0.95f) : new Color(0.45f, 0.75f, 1f, 0.55f));
+        }
+
+        private static void DrawCyanSibling(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, 16, 4, new Color(0.8f, 0.98f, 1f));
+            FillRect(t, 9, 6, 6, 8, new Color(0.35f, 0.9f, 1f));
+            FillRect(t, 10, 2, 2, 4, new Color(0.7f, 0.95f, 1f));
+            FillRect(t, 13, 2, 2, 4, new Color(0.7f, 0.95f, 1f));
+        }
+
+        private static void DrawPixieOrb(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 4, new Color(0.45f, 0.95f, 1f));
+            DrawCircle(t, w / 2, h / 2, 2, Color.white);
+        }
+
+        private static void DrawVoidConstruct(Texture2D t, int w, int h, bool horned)
+        {
+            DrawCircle(t, w / 2, 11, 7, new Color(0.28f, 0.12f, 0.45f));
+            if (horned)
+            {
+                FillRect(t, 6, 17, 2, 4, new Color(0.45f, 0.2f, 0.65f));
+                FillRect(t, 16, 17, 2, 4, new Color(0.45f, 0.2f, 0.65f));
+            }
+            FillRect(t, 8, 11, 2, 2, new Color(1f, 0.2f, 0.25f));
+            FillRect(t, 14, 11, 2, 2, new Color(1f, 0.2f, 0.25f));
+        }
+
+        private static void DrawSolarisBoss(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 16, new Color(0.95f, 0.35f, 0.1f));
+            DrawCircle(t, w / 2, h / 2, 11, new Color(1f, 0.78f, 0.2f));
+            FillRect(t, 16, 22, 16, 3, new Color(0.25f, 0.05f, 0.05f));
+        }
+
+        private static void DrawWeepingStarProj(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 5, new Color(0.35f, 0.92f, 1f, 0.85f));
+            DrawCircle(t, w / 2, h / 2, 3, Color.white);
+        }
+
+        private static void DrawEnemyEmber(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 4, new Color(1f, 0.3f, 0.15f));
+            DrawCircle(t, w / 2, h / 2, 2, new Color(1f, 0.9f, 0.35f));
+        }
+
+        private static void DrawStarNode(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 6, new Color(0.75f, 0.9f, 1f, 0.9f));
+            DrawCircle(t, w / 2, h / 2, 3, Color.white);
+        }
+
+        private static void DrawLavaFissure(Texture2D t, int w, int h)
+        {
+            for (int i = 4; i < w - 4; i++)
+            {
+                int y = h / 2 + Mathf.RoundToInt(Mathf.Sin(i * 0.4f) * 3f);
+                FillRect(t, i, y - 1, 2, 3, new Color(1f, 0.4f, 0.08f));
+                t.SetPixel(i, y, new Color(1f, 0.9f, 0.35f));
+            }
+        }
+
+        private static void DrawGoldChest(Texture2D t, int w, int h)
+        {
+            FillRect(t, 3, 3, w - 6, h - 6, new Color(0.85f, 0.65f, 0.15f));
+            FillRect(t, 5, 5, w - 10, h - 10, new Color(1f, 0.85f, 0.3f));
+        }
+
+        private static void DrawPrayerAltar(Texture2D t, int w, int h)
+        {
+            FillRect(t, 5, 3, w - 10, 14, new Color(0.45f, 0.45f, 0.6f));
+            DrawCircle(t, w / 2, 20, 5, new Color(0.8f, 0.55f, 1f));
+        }
+
+        private static void DrawRelicPedestal(Texture2D t, int w, int h)
+        {
+            FillRect(t, 5, 2, w - 10, 10, new Color(0.55f, 0.6f, 0.7f));
+            DrawCircle(t, w / 2, 17, 4, new Color(0.4f, 0.95f, 0.85f));
+        }
+
+        private static void DrawAscensionPortal(Texture2D t, int w, int h)
+        {
+            DrawCircle(t, w / 2, h / 2, 11, new Color(0.45f, 0.85f, 1f, 0.85f));
+            DrawCircle(t, w / 2, h / 2, 6, Color.white);
+        }
+
+        private static void DrawGem(Texture2D t, int w, int h, Color c) => DrawCircle(t, w / 2, h / 2, 4, c);
+
+        private static void DrawCircle(Texture2D t, int cx, int cy, int r, Color c)
+        {
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                    if (x >= 0 && x < t.width && y >= 0 && y < t.height && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
+                        t.SetPixel(x, y, c);
+        }
+
+        private static void FillRect(Texture2D t, int x0, int y0, int rw, int rh, Color c)
+        {
+            for (int y = y0; y < y0 + rh; y++)
+                for (int x = x0; x < x0 + rw; x++)
+                    if (x >= 0 && x < t.width && y >= 0 && y < t.height)
+                        t.SetPixel(x, y, c);
+        }
+
+        private static void EnsureDirectories()
+        {
+            string[] dirs = { RootFolder, SpriteFolder, DataFolder, PrefabFolder };
+            foreach (string d in dirs)
+            {
+                if (!AssetDatabase.IsValidFolder(d))
+                {
+                    string parent = Path.GetDirectoryName(d)?.Replace("\\", "/");
+                    string folderName = Path.GetFileName(d);
+                    AssetDatabase.CreateFolder(parent, folderName);
+                }
+            }
+        }
+
+        private static void EnsureRequiredTags(params string[] requiredTags)
+        {
+            SerializedObject tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            SerializedProperty tagsProp = tagManager.FindProperty("tags");
+
+            foreach (string tag in requiredTags)
+            {
+                bool found = false;
+                for (int i = 0; i < tagsProp.arraySize; i++)
+                {
+                    if (tagsProp.GetArrayElementAtIndex(i).stringValue == tag)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    int index = tagsProp.arraySize;
+                    tagsProp.InsertArrayElementAtIndex(index);
+                    tagsProp.GetArrayElementAtIndex(index).stringValue = tag;
+                }
+            }
+
+            tagManager.ApplyModifiedProperties();
+        }
+    }
+}
+#endif

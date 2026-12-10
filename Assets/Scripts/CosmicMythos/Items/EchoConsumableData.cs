@@ -1,0 +1,28 @@
+using UnityEngine;
+
+namespace CosmicMythos
+{
+    public enum EchoEffectType
+    {
+        EchoOfLoneliness,    // Teleport directly to the Boss Room
+        EchoOfThe32ndCut,    // Split all active player projectiles in the room into 2 shards
+        EchoOfFirstTear,     // Spawn a 2D ring of Star Nodes around the player
+        EchoOfReverence,     // Refill all Hymn charges
+        EchoOfMothersHeart,  // Restore HP and drop Cosmic Dust
+        EchoOfSoulFire       // Grant Soul Fire shield health
+    }
+
+    [CreateAssetMenu(fileName = "NewEchoConsumable", menuName = "Cosmos/Echo Consumable")]
+    public class EchoConsumableData : ScriptableObject
+    {
+        [Header("Echo Identity")]
+        public string echoName;
+        [TextArea] public string loreEffectText;
+        public Sprite icon;
+        public EchoEffectType effectType;
+
+        [Header("Effect Parameters")]
+        public float numericValue = 50f;
+        public GameObject spawnPrefab;
+    }
+}
