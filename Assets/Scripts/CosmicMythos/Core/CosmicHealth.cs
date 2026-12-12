@@ -20,6 +20,12 @@ namespace CosmicMythos
         public float startingSoulFire = 0f;
         public float soulFire = 0f;
 
+        [Header("Void Ash (Isaac-Style Black Hearts)")]
+        public float maxVoidAsh = 100f;
+        public float voidAsh = 0f;
+        public float voidAshShatterDamage = 42f;
+        public float voidAshShatterRadius = 14f;
+
         [Header("Invulnerability (I-Frames & Room Shield)")]
         public float invulnerabilityDuration = 0.75f;
         public bool isInvulnerable = false;
@@ -119,6 +125,22 @@ namespace CosmicMythos
             }
 
             float remainingDamage = amount;
+            if (!bypassSoulFire && voidAsh > 0f)
+            {
+                float prevVoidAsh = voidAsh;
+                float absorbedVoid = Mathf.Min(voidAsh, remainingDamage);
+                voidAsh -= absorbedVoid;
+                remainingDamage -= absorbedVoid;
+                onSoulFireChanged?.Invoke(soulFire, maxSoulFire);
+
+                int prevBlocks = Mathf.CeilToInt(prevVoidAsh / 25f);
+                int newBlocks = Mathf.CeilToInt(voidAsh / 25f);
+                if (newBlocks < prevBlocks)
+                {
+                    TriggerVoidAshNova();
+                }
+            }
+
             if (!bypassSoulFire && soulFire > 0f)
             {
                 float absorbed = Mathf.Min(soulFire, remainingDamage);
@@ -131,6 +153,10 @@ namespace CosmicMythos
             {
                 currentHealth = Mathf.Clamp(currentHealth - remainingDamage, 0f, maxHealth);
                 onHealthChanged?.Invoke(currentHealth, maxHealth);
+                if (isPlayer && currentHealth > 0f && TryGetComponent(out SiblingInventory inv))
+                {
+                    inv.TryTriggerScapular(currentHealth);
+                }
             }
 
             if (DamageNumberSpawner.Instance != null)
@@ -192,6 +218,37 @@ namespace CosmicMythos
             return true;
         }
 
+        public bool AddVoidAsh(float amount)
+        {
+            if (_isDead || amount <= 0f || voidAsh >= maxVoidAsh) return false;
+
+            voidAsh = Mathf.Clamp(voidAsh + amount, 0f, maxVoidAsh);
+            onSoulFireChanged?.Invoke(soulFire, maxSoulFire);
+            return true;
+        }
+
+        private void TriggerVoidAshNova()
+        {
+            CosmicAudioManager.Instance?.PlayExplosion();
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.45f, 0.14f, 0.72f), 22, 7.5f, 0.42f, 0.34f);
+            CosmicCamera2D.Instance?.Shake(0.32f, 0.22f);
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, voidAshShatterRadius);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D hit = hits[i];
+                if (hit.CompareTag("Enemy") && hit.TryGetComponent(out CosmicHealth enemyHealth) && !enemyHealth.isPlayer)
+                {
+                    enemyHealth.TakeDamage(voidAshShatterDamage);
+                }
+            }
+
+            if (isPlayer)
+            {
+                CosmicModalUIController.Instance?.ShowPickupBanner("VOID ASH SHATTERED!", "A necrotic nova blasts across the void!");
+            }
+        }
+
         public void IncreaseMaxSoulFire(float bonus, bool fillBonusAmount = false)
         {
             maxSoulFire = Mathf.Max(0f, maxSoulFire + bonus);
@@ -225,6 +282,7 @@ namespace CosmicMythos
             mantleShieldActive = false;
             currentHealth = maxHealth;
             soulFire = Mathf.Clamp(startingSoulFire, 0f, maxSoulFire);
+            voidAsh = 0f;
             if (targetSpriteRenderer != null) targetSpriteRenderer.color = _originalColor;
             onHealthChanged?.Invoke(currentHealth, maxHealth);
             onSoulFireChanged?.Invoke(soulFire, maxSoulFire);
@@ -241,6 +299,22 @@ namespace CosmicMythos
         private void Die()
         {
             if (_isDead) return;
+
+            if (isPlayer && TryGetComponent(out SiblingInventory inv) && inv.TryConsumeExtraLife())
+            {
+                currentHealth = Mathf.Max(25f, maxHealth * 0.5f);
+                AddSoulFire(15f);
+                GrantTemporaryInvulnerability(2.5f);
+                onHealthChanged?.Invoke(currentHealth, maxHealth);
+                CosmicAudioManager.Instance?.PlaySoulFire();
+                CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.85f, 0.35f), 20, 6f, 0.45f, 0.32f);
+                CosmicModalUIController.Instance?.ShowPickupBanner(
+                    "Nine Cuts Revival!",
+                    $"Extra Life consumed ({inv.ExtraLivesRemaining} left)!"
+                );
+                return;
+            }
+
             _isDead = true;
             onDeath?.Invoke();
 

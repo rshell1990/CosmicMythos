@@ -111,7 +111,8 @@ namespace CosmicMythos
             if (shot.TryGetComponent(out CosmicProjectile2D proj))
             {
                 float bonus = _ownerStats != null ? _ownerStats.Power * powerScalingFactor : 0f;
-                proj.damage = baseTearDamage + bonus;
+                float mult = SiblingInventory.IsFamiliarEmpowered(_ownerRoot) ? 1.65f : 1.0f;
+                proj.damage = (baseTearDamage + bonus) * mult;
                 proj.speed = tearSpeed;
                 proj.lifetime = tearLifetime;
                 proj.Initialize(dir, 0, false, (IReadOnlyList<ProjectileBehaviorModule>)null, Vector2.zero);

@@ -116,6 +116,7 @@ namespace CosmicMythos
 
             _detonated = true;
             float dmg = _ownerStats != null ? Mathf.Max(baseDamage, _ownerStats.Power * powerScale) : baseDamage;
+            if (SiblingInventory.IsFamiliarEmpowered(ownerTransform)) dmg *= 1.65f;
             enemyHealth.TakeDamage(dmg, ignoreIFrames: true);
 
             CosmicVFXSpawner.Instance?.SpawnHitSparks(transform.position, sparkColor);

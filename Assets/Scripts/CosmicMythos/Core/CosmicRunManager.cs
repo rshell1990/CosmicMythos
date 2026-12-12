@@ -26,7 +26,10 @@ namespace CosmicMythos
         [Header("Run & Act Rules")]
         public int maxFloorsPerRun = 10; // 5 Gods x 2 Floors each
         public int currentFloor = 1;
+        public int victoryLapCount = 0;
         public float quickRestartHoldDuration = 0.65f;
+
+        public float EnemyHealthLoopMultiplier => 1f + victoryLapCount * 0.45f;
 
         [Header("Run Telemetry")]
         public float runElapsedSeconds = 0f;
@@ -88,10 +91,14 @@ namespace CosmicMythos
         {
             Time.timeScale = 1f;
             currentFloor = 1;
+            victoryLapCount = 0;
+            maxFloorsPerRun = 10;
             currentRunStarlightEarned = 0;
             runElapsedSeconds = 0f;
             roomsCleared = 0;
             enemiesDefeated = 0;
+            GodShrineDeal2D.BloodPactsTakenThisRun = 0;
+            ShopGreedAmbush2D.GreedFoughtThisRun = false;
 
             if (pillarHubUI != null) pillarHubUI.SetActive(false);
             if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
@@ -117,7 +124,25 @@ namespace CosmicMythos
                 return;
             }
 
+            AdvanceFloorAndSyncPlayer();
+        }
+
+        public void StartVictoryLap()
+        {
+            victoryLapCount++;
+            maxFloorsPerRun += 10;
+            Time.timeScale = 1f;
+            if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
+            AdvanceFloorAndSyncPlayer();
+        }
+
+        private void AdvanceFloorAndSyncPlayer()
+        {
             currentFloor++;
+            if (currentFloor >= 3)
+            {
+                CosmicUnlockTracker.TryUnlock(CosmicUnlockId.Floor2Mastery);
+            }
             CleanupFloorScopedObjects();
 
             if (floorGenerator != null)
@@ -130,7 +155,11 @@ namespace CosmicMythos
         }
 
         public void RecordRoomCleared() => roomsCleared++;
-        public void RecordEnemyDefeated() => enemiesDefeated++;
+        public void RecordEnemyDefeated()
+        {
+            enemiesDefeated++;
+            CosmicUnlockTracker.RecordEnemyKill();
+        }
 
         public string GetFormattedRunTime()
         {
@@ -172,8 +201,8 @@ namespace CosmicMythos
             if (playerObject == null) return;
             playerObject.SetActive(true);
 
-            int startDust = 15 + StarlightMetaProgression.GetBonusStartingDust();
-            int startSparks = 2 + StarlightMetaProgression.GetBonusStartingSparks();
+            int startDust = 15 + StarlightMetaProgression.GetBonusStartingDust() + CosmicUnlockTracker.GetBonusStartingDust();
+            int startSparks = 2 + StarlightMetaProgression.GetBonusStartingSparks() + CosmicUnlockTracker.GetBonusStartingSparks();
 
             if (playerObject.TryGetComponent(out RunCurrencyWallet wallet)) wallet.ResetForNewRun(startDust, 1, startSparks);
             if (playerObject.TryGetComponent(out SiblingInventory inv)) inv.ResetForNewRun();
@@ -184,9 +213,10 @@ namespace CosmicMythos
             if (playerObject.TryGetComponent(out DevotionThresholdManager devMgr)) devMgr.ResetForNewRun();
             if (playerObject.TryGetComponent(out SynergyDetector syn)) syn.ResetForNewRun();
 
-            float bonusHp = StarlightMetaProgression.GetBonusMaxHealth();
-            float bonusSf = StarlightMetaProgression.GetBonusStartingSoulFire();
-            float bonusPower = StarlightMetaProgression.GetBonusBasePower();
+            float bonusHp = StarlightMetaProgression.GetBonusMaxHealth() + CosmicUnlockTracker.GetBonusMaxHealth();
+            float bonusSf = StarlightMetaProgression.GetBonusStartingSoulFire() + CosmicUnlockTracker.GetBonusStartingSoulFire();
+            float bonusPower = StarlightMetaProgression.GetBonusBasePower() + CosmicUnlockTracker.GetBonusBasePower();
+            float bonusFortune = CosmicUnlockTracker.GetBonusBaseFortune();
 
             if (selectedCharacter != null)
             {
@@ -198,6 +228,7 @@ namespace CosmicMythos
                     stats.baseReach = selectedCharacter.baseReach;
                     stats.baseMoveSpeed = selectedCharacter.baseMoveSpeed;
                     stats.baseAgility = selectedCharacter.baseAgility;
+                    stats.baseFortune = bonusFortune;
                     stats.baseBonusCharges = selectedCharacter.baseBonusCharges;
                     stats.RecalculateStats();
                 }
@@ -259,6 +290,7 @@ namespace CosmicMythos
                 if (playerObject.TryGetComponent(out SiblingStats stats))
                 {
                     stats.basePower += bonusPower;
+                    stats.baseFortune += bonusFortune;
                     stats.RecalculateStats();
                 }
                 if (playerObject.TryGetComponent(out CosmicHealth health))
@@ -295,15 +327,11 @@ namespace CosmicMythos
         private void UpdateFloorBanner()
         {
             if (floorGenerator == null) return;
-            string title = $"FLOOR {currentFloor} — {floorGenerator.activeGodTheme.ToString().ToUpper()}";
+            string loopSuffix = victoryLapCount > 0 ? $" [LOOP {victoryLapCount + 1}]" : string.Empty;
+            string title = $"FLOOR {currentFloor} — {floorGenerator.activeGodTheme.ToString().ToUpper()}{loopSuffix}";
             if (hudController != null)
             {
                 hudController.SetChapterBanner(title);
-            }
-
-            if (FloorCurseManager.Instance != null)
-            {
-                FloorCurseManager.Instance.RollCurseForFloor(currentFloor);
             }
 
             if (CosmicModalUIController.Instance != null)
@@ -323,6 +351,7 @@ namespace CosmicMythos
 
         private void OnPlayerDefeated()
         {
+            CosmicUnlockTracker.RecordRunOutcome(false);
             if (CosmicModalUIController.Instance != null)
             {
                 CosmicModalUIController.Instance.ShowRunSummary(false, currentFloor, currentRunStarlightEarned, savedStarlight);
@@ -333,6 +362,9 @@ namespace CosmicMythos
 
         private void HandleRunVictory()
         {
+            CosmicUnlockTracker.TryUnlock(CosmicUnlockId.CosmosAscendant);
+            CosmicUnlockTracker.RecordRunOutcome(true);
+            CosmicAudioManager.Instance?.PlayVictory();
             AddStarlight(50);
             if (CosmicModalUIController.Instance != null)
             {
@@ -355,6 +387,7 @@ namespace CosmicMythos
             DestroyAll<CurrencyWorldPickup2D>();
             DestroyAll<HealthPickup2D>();
             DestroyAll<SoulFirePickup2D>();
+            DestroyAll<VoidAshPickup2D>();
             DestroyAll<EchoWorldPickup2D>();
             DestroyAll<PixiePickup2D>();
             DestroyAll<ActiveRelicWorldPickup2D>();
@@ -363,6 +396,16 @@ namespace CosmicMythos
             DestroyAll<FortuneAltar2D>();
             DestroyAll<SoulBrazier2D>();
             DestroyAll<CapsuleWorldPickup2D>();
+            DestroyAll<SacrificeFloorPad2D>();
+            DestroyAll<BlightCloudHazard2D>();
+            DestroyAll<ExplosiveOrbProjectile2D>();
+            DestroyAll<KeyBeggarNPC2D>();
+            DestroyAll<BloodBeggarNPC2D>();
+            DestroyAll<CosmicSlotMachine2D>();
+            DestroyAll<PrayerStatueBoss2D>();
+            DestroyAll<BossRushAltar2D>();
+            DestroyAll<AstralCrawlspace2D>();
+            AstralCrawlspace2D.CrawlspacesThisFloor = 0;
         }
 
         private static void DestroyAll<T>() where T : Component

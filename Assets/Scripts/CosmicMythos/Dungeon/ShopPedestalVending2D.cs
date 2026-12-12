@@ -37,6 +37,7 @@ namespace CosmicMythos
         private EchoConsumableData _rolledEcho;
         private MerchandiseType _resolvedType;
         private int _finalPrice;
+        private int _restockSurcharge;
         private bool _isSold;
         private bool _playerInRange;
         private GameObject _playerObj;
@@ -168,6 +169,17 @@ namespace CosmicMythos
 
         private void SetDisplay(string itemTitle, Sprite icon, int price)
         {
+            price += _restockSurcharge;
+            if (ShopDonationBox2D.IsShopDiscountActive())
+            {
+                price = Mathf.Max(3, Mathf.RoundToInt(price * 0.75f));
+            }
+            if (SiblingInventory.HasShopDiscountActive)
+            {
+                price = Mathf.Max(1, Mathf.RoundToInt(price * 0.5f));
+            }
+            _finalPrice = price;
+
             bool blind = FloorCurseManager.IsBlindCurseActive;
             if (worldNameText != null) worldNameText.text = blind ? "???" : itemTitle;
             if (worldPriceText != null) worldPriceText.text = $"{price} Dust";
@@ -255,6 +267,19 @@ namespace CosmicMythos
 
         private void CompleteSale()
         {
+            if (SiblingInventory.HasShopRestock)
+            {
+                _restockSurcharge += 4;
+                if (soldOutVFX != null) Instantiate(soldOutVFX, transform.position, Quaternion.identity);
+                CosmicVFXSpawner.Instance?.SpawnHitSparks(transform.position, Color.cyan);
+                StockPedestal();
+                if (_playerInRange && worldNameText != null)
+                {
+                    InteractionPromptHUD.Instance?.ShowPrompt(this, $"[{purchaseKey}] Buy {worldNameText.text} ({_finalPrice} Dust)");
+                }
+                return;
+            }
+
             _isSold = true;
             InteractionPromptHUD.Instance?.HidePrompt(this);
             if (worldPriceText != null) worldPriceText.text = "SOLD";

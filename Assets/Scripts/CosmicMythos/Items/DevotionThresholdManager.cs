@@ -117,6 +117,7 @@ namespace CosmicMythos
 
             CosmicAudioManager.Instance?.PlaySoulFire();
             CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.88f, 0.35f), 20, 6f, 0.5f, 0.34f);
+            CosmicUnlockTracker.TryUnlock(CosmicUnlockId.GodTransformation);
             CosmicModalUIController.Instance?.ShowPickupBanner(
                 $"TRANSFORMATION: {title}",
                 $"Ascended through {god} Devotion!"

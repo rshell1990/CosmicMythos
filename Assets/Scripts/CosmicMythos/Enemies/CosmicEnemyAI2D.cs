@@ -19,6 +19,7 @@ namespace CosmicMythos
         [Header("Movement & Positioning")]
         public float moveSpeed = 4.2f;
         [HideInInspector] public float speedMultiplier = 1f;
+        [HideInInspector] public bool isFeared = false;
         public float preferredRange = 7f;
         public float contactDamage = 12f;
 
@@ -42,6 +43,9 @@ namespace CosmicMythos
         private Vector2 _knockbackVelocity;
         private Vector3 _roomAnchor;
         private bool _hasDetonated;
+        private float _spawnGraceTimer;
+
+        public float spawnGraceDuration = 0.45f;
 
         private void Awake()
         {
@@ -50,6 +54,7 @@ namespace CosmicMythos
             if (_sr != null) _baseColor = _sr.color;
             _strafeSign = Random.value > 0.5f ? 1 : -1;
             _roomAnchor = transform.parent != null ? transform.parent.position : transform.position;
+            _spawnGraceTimer = spawnGraceDuration;
 
             if (isMiniboss)
             {
@@ -78,6 +83,18 @@ namespace CosmicMythos
         {
             if (_playerTarget == null || !_playerTarget.gameObject.activeInHierarchy || Time.timeScale <= 0f) return;
 
+            if (_spawnGraceTimer > 0f)
+            {
+                _spawnGraceTimer -= Time.deltaTime;
+                if (_sr != null)
+                {
+                    Color c = _baseColor;
+                    c.a = _spawnGraceTimer > 0f ? (0.4f + Mathf.PingPong(Time.time * 4f, 0.55f)) : _baseColor.a;
+                    _sr.color = c;
+                }
+                return;
+            }
+
             if (_knockbackVelocity.sqrMagnitude > 0.001f)
             {
                 transform.position += (Vector3)(_knockbackVelocity * Time.deltaTime);
@@ -96,6 +113,7 @@ namespace CosmicMythos
             {
                 case AIState.PursueOrStrafe:
                     HandleMovement(dirToPlayer, distance);
+                    if (isFeared) break;
                     _stateTimer -= Time.deltaTime;
                     if (_stateTimer <= 0f) EnterTelegraph(dirToPlayer);
                     break;
@@ -129,11 +147,28 @@ namespace CosmicMythos
                     }
                     break;
             }
+
+            ClampInsideRoomBounds();
+        }
+
+        private void ClampInsideRoomBounds()
+        {
+            Vector3 center = transform.parent != null ? transform.parent.position : _roomAnchor;
+            Vector3 pos = transform.position;
+            pos.x = Mathf.Clamp(pos.x, center.x - 5.9f, center.x + 5.9f);
+            pos.y = Mathf.Clamp(pos.y, center.y - 4.1f, center.y + 4.1f);
+            transform.position = pos;
         }
 
         private void HandleMovement(Vector2 dirToPlayer, float distance)
         {
             float effectiveSpeed = moveSpeed * speedMultiplier;
+            if (isFeared)
+            {
+                transform.position += (Vector3)(-dirToPlayer * (effectiveSpeed * 0.78f * Time.deltaTime));
+                return;
+            }
+
             if (archetype == EnemyArchetype.VoidChaser)
             {
                 transform.position += (Vector3)(dirToPlayer * (effectiveSpeed * Time.deltaTime));
@@ -216,17 +251,18 @@ namespace CosmicMythos
             }
             else if (archetype == EnemyArchetype.PhaseWeaver)
             {
-                FireFanVolley(spawnOrigin, dirToPlayer, 3, 28f);
+                FireSingleShot(spawnOrigin, dirToPlayer, homingDegPerSec: 48f);
                 BlinkAroundRoom();
             }
         }
 
-        private void FireSingleShot(Vector3 origin, Vector2 direction)
+        private void FireSingleShot(Vector3 origin, Vector2 direction, float homingDegPerSec = 0f)
         {
             GameObject proj = Instantiate(enemyProjectilePrefab, origin, Quaternion.identity, transform.parent);
             if (proj.TryGetComponent(out EnemyProjectile2D ep))
             {
                 ep.Initialize(direction, projectileSpeed, projectileDamage);
+                if (homingDegPerSec > 0f) ep.EnableHoming(homingDegPerSec);
             }
         }
 
@@ -234,7 +270,7 @@ namespace CosmicMythos
         {
             CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.75f, 0.55f, 1f), 8, 4f, 0.25f, 0.22f);
             Vector3 center = transform.parent != null ? transform.parent.position : _roomAnchor;
-            Vector3 offset = new Vector3(Random.Range(-2.9f, 2.9f), Random.Range(-1.8f, 1.8f), 0f);
+            Vector3 offset = new Vector3(Random.Range(-4.8f, 4.8f), Random.Range(-3.1f, 3.1f), 0f);
             transform.position = center + offset;
             CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.75f, 0.55f, 1f), 8, 4f, 0.25f, 0.22f);
         }
@@ -313,6 +349,7 @@ namespace CosmicMythos
 
         private void OnTriggerStay2D(Collider2D other)
         {
+            if (_spawnGraceTimer > 0f) return;
             if (other.CompareTag("Player") && other.TryGetComponent(out CosmicHealth playerHealth))
             {
                 bool wasInvuln = playerHealth.isInvulnerable;

@@ -42,9 +42,16 @@ namespace CosmicMythos
         {
             float dropBoost = 1f;
             GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null && player.TryGetComponent(out PixieHolder pixie) && pixie.HasDropRateBoost())
+            if (player != null)
             {
-                dropBoost = 1.45f;
+                if (player.TryGetComponent(out PixieHolder pixie) && pixie.HasDropRateBoost())
+                {
+                    dropBoost += 0.45f;
+                }
+                if (player.TryGetComponent(out SiblingStats stats) && stats.Fortune > 0f)
+                {
+                    dropBoost += stats.Fortune * 0.08f;
+                }
             }
 
             if (UnityEngine.Random.value < (emptyRoomChance / dropBoost))

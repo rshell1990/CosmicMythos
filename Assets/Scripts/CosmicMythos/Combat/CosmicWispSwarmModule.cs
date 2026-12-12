@@ -22,6 +22,11 @@ namespace CosmicMythos
             }
         }
 
+        public override void OnDirectAttackHit(Transform owner, Collider2D target, float hitDamage, Vector3 hitPos)
+        {
+            TrySpawnWisp(owner, hitPos);
+        }
+
         public void TrySpawnWisp(Transform owner, Vector3 spawnOrigin)
         {
             if (wispMinionPrefab == null || owner == null) return;

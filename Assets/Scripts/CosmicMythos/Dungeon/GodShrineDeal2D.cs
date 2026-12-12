@@ -11,7 +11,11 @@ namespace CosmicMythos
     [RequireComponent(typeof(Collider2D))]
     public class GodShrineDeal2D : MonoBehaviour
     {
-        [Header("Pact Cost")]
+        [Header("Pact vs Sanctuary Grace (Devil / Angel)")]
+        public static int BloodPactsTakenThisRun = 0;
+        public bool isSanctuaryGrace = false;
+        [Range(0f, 1f)] public float sanctuaryGraceChanceWhenPure = 0.5f;
+        public float sanctuaryBonusSoulFire = 20f;
         public float baseLifeCost = 20f;
         public float soulFireFallbackCost = 30f;
         public KeyCode interactKey = KeyCode.F;
@@ -39,7 +43,27 @@ namespace CosmicMythos
             }
             else if (blessingPool != null && blessingPool.Count > 0)
             {
-                _offeredBlessing = blessingPool[Random.Range(0, blessingPool.Count)];
+                GameObject player = GameObject.FindGameObjectWithTag("Player");
+                SiblingInventory inv = player != null ? player.GetComponent<SiblingInventory>() : null;
+                List<GodBlessingData> unowned = new List<GodBlessingData>();
+                for (int i = 0; i < blessingPool.Count; i++)
+                {
+                    if (blessingPool[i] != null && (inv == null || !inv.HasBlessing(blessingPool[i])))
+                    {
+                        unowned.Add(blessingPool[i]);
+                    }
+                }
+                List<GodBlessingData> pickFrom = unowned.Count > 0 ? unowned : blessingPool;
+                _offeredBlessing = pickFrom[Random.Range(0, pickFrom.Count)];
+            }
+
+            if (BloodPactsTakenThisRun == 0 && Random.value <= sanctuaryGraceChanceWhenPure)
+            {
+                isSanctuaryGrace = true;
+                if (TryGetComponent(out SpriteRenderer sr))
+                {
+                    sr.color = new Color(0.55f, 0.94f, 1f, 1f);
+                }
             }
         }
 
@@ -59,10 +83,10 @@ namespace CosmicMythos
             _playerObj = other.gameObject;
             if (!_claimed && _offeredBlessing != null)
             {
-                InteractionPromptHUD.Instance?.ShowPrompt(
-                    this,
-                    $"[{interactKey}] God Pact: {_offeredBlessing.blessingName} (-{baseLifeCost:F0} Life or {soulFireFallbackCost:F0} Soul Fire)"
-                );
+                string prompt = isSanctuaryGrace
+                    ? $"[{interactKey}] Sanctuary Grace (FREE): {_offeredBlessing.blessingName} (+{sanctuaryBonusSoulFire:F0} Soul Fire)"
+                    : $"[{interactKey}] God Pact: {_offeredBlessing.blessingName} (-{baseLifeCost:F0} Life or {soulFireFallbackCost:F0} Soul Fire)";
+                InteractionPromptHUD.Instance?.ShowPrompt(this, prompt);
             }
         }
 
@@ -82,13 +106,19 @@ namespace CosmicMythos
             SiblingInventory inv = _playerObj.GetComponent<SiblingInventory>();
             if (health == null || inv == null) return;
 
-            if (health.currentHealth > baseLifeCost)
+            if (isSanctuaryGrace)
+            {
+                health.AddSoulFire(sanctuaryBonusSoulFire);
+            }
+            else if (health.currentHealth > baseLifeCost)
             {
                 health.TakeDamage(baseLifeCost, ignoreIFrames: true, bypassSoulFire: true);
+                BloodPactsTakenThisRun++;
             }
             else if (health.soulFire >= soulFireFallbackCost)
             {
                 health.TakeDamage(soulFireFallbackCost, ignoreIFrames: true, bypassSoulFire: false);
+                BloodPactsTakenThisRun++;
             }
             else
             {

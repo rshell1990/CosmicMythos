@@ -112,15 +112,17 @@ namespace CosmicMythos
 
         public void UpdateHealthUI(float current, float max)
         {
+            bool unknown = FloorCurseManager.IsUnknownCurseActive;
+
             if (healthSlider != null)
             {
                 healthSlider.maxValue = max;
-                healthSlider.value = current;
+                healthSlider.value = unknown ? 0f : current;
             }
 
             if (healthText != null)
             {
-                healthText.text = $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
+                healthText.text = unknown ? "??? / ???" : $"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}";
             }
 
             if (_lastKnownHp >= 0f && current < _lastKnownHp - 0.01f)
@@ -132,21 +134,32 @@ namespace CosmicMythos
 
         public void UpdateSoulFireUI(float current, float max)
         {
+            bool unknown = FloorCurseManager.IsUnknownCurseActive;
+            float voidAshAmt = playerHealth != null ? playerHealth.voidAsh : 0f;
+
             if (soulFireWindowRoot != null && hideSoulFireWindowWhenEmpty)
             {
-                soulFireWindowRoot.SetActive(current > 0f);
+                soulFireWindowRoot.SetActive(unknown || current > 0f || voidAshAmt > 0f);
             }
 
             if (soulFireSlider != null)
             {
                 soulFireSlider.maxValue = Mathf.Max(1f, max);
-                soulFireSlider.value = current;
+                soulFireSlider.value = unknown ? 0f : current;
             }
 
             if (soulFireText != null)
             {
-                string shieldTag = (playerHealth != null && playerHealth.mantleShieldActive) ? " [SHIELD]" : string.Empty;
-                soulFireText.text = $"Soul Fire: {Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}{shieldTag}";
+                if (unknown)
+                {
+                    soulFireText.text = "Soul Fire: ???";
+                }
+                else
+                {
+                    string shieldTag = (playerHealth != null && playerHealth.mantleShieldActive) ? " [SHIELD]" : string.Empty;
+                    string voidTag = voidAshAmt > 0f ? $"  |  Void Ash: {Mathf.CeilToInt(voidAshAmt)}" : string.Empty;
+                    soulFireText.text = $"Soul Fire: {Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}{shieldTag}{voidTag}";
+                }
             }
 
             if (_lastKnownSoulFire >= 0f && current < _lastKnownSoulFire - 0.01f)
@@ -239,9 +252,19 @@ namespace CosmicMythos
 
                 if (activeRelicChargeText != null)
                 {
-                    string status = playerActiveRelic.IsReady
-                        ? "READY"
-                        : $"{Mathf.FloorToInt(playerActiveRelic.currentCharge)}/{Mathf.CeilToInt(relic.maxChargeRequirement)}";
+                    string status;
+                    if (playerActiveRelic.IsReady)
+                    {
+                        status = playerActiveRelic.currentCharge >= relic.maxChargeRequirement * 2f - 0.01f
+                            ? "OVERCHARGED (2x)"
+                            : (playerActiveRelic.currentCharge > relic.maxChargeRequirement + 0.01f
+                                ? $"READY ({Mathf.FloorToInt(playerActiveRelic.currentCharge)}/{Mathf.CeilToInt(playerActiveRelic.EffectiveMaxCharge)})"
+                                : "READY");
+                    }
+                    else
+                    {
+                        status = $"{Mathf.FloorToInt(playerActiveRelic.currentCharge)}/{Mathf.CeilToInt(relic.maxChargeRequirement)}";
+                    }
                     activeRelicChargeText.text = $"[{playerActiveRelic.activateKey}] {relic.relicName}: {status}";
                 }
             }
@@ -280,7 +303,10 @@ namespace CosmicMythos
             if (mgr == null) return;
 
             string seedTag = mgr.floorGenerator != null ? $"  |  Seed: COSM-{mgr.floorGenerator.ActiveRunSeed}" : "";
-            runTimerText.text = $"{mgr.GetFormattedRunTime()}  |  Rooms: {mgr.roomsCleared}{seedTag}";
+            string curseTag = FloorCurseManager.Instance != null && FloorCurseManager.Instance.activeCurse != FloorCurseType.None
+                ? $"  |  {FloorCurseManager.Instance.activeCurse.ToString().Replace("CurseOfThe", "Curse: ")}"
+                : "";
+            runTimerText.text = $"{mgr.GetFormattedRunTime()}  |  Rooms: {mgr.roomsCleared}{seedTag}{curseTag}";
         }
 
         private void UpdateDevotionCounters()

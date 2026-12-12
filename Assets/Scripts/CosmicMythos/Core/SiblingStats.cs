@@ -20,12 +20,14 @@ namespace CosmicMythos
         public int baseBonusCharges = 0;
         public int baseChargedMultishot = 0;
         public float baseAgility = 1.0f;       // Unified dash speed, distance, and i-frames
+        public float baseFortune = 0f;         // Isaac Luck stat: boosts crits and drop quality
 
         [Header("Run Capsule Bonuses (Pills)")]
         public float capsulePowerBonus = 0f;
         public float capsuleCadenceBonus = 0f;
         public float capsuleMoveSpeedBonus = 0f;
         public float capsuleReachBonus = 0f;
+        public float capsuleFortuneBonus = 0f;
 
         // Aggregated Runtime Stats
         public float Power { get; private set; }
@@ -34,10 +36,12 @@ namespace CosmicMythos
         public float Reach { get; private set; }
         public float MoveSpeed { get; private set; }
         public float Agility { get; private set; }
+        public float Fortune { get; private set; }
         public int BonusCharges { get; private set; }
         public int ChargedMultishot { get; private set; }
         public int ExtraProjectiles { get; private set; }
         public int SplitGenerations { get; private set; }
+        public bool IsCrownActive { get; private set; }
 
         // Derived Dash Properties from Agility
         public float DashSpeed => 18f * Mathf.Sqrt(Mathf.Max(0.25f, Agility));
@@ -48,12 +52,32 @@ namespace CosmicMythos
 
         private SiblingInventory _inventory;
         private PixieHolder _pixieHolder;
+        private CosmicHealth _health;
 
         private void Awake()
         {
             _inventory = GetComponent<SiblingInventory>();
             _pixieHolder = GetComponent<PixieHolder>();
+            _health = GetComponent<CosmicHealth>();
             RecalculateStats();
+        }
+
+        private void OnEnable()
+        {
+            if (_health != null) _health.onHealthChanged.AddListener(OnHealthChanged);
+        }
+
+        private void OnDisable()
+        {
+            if (_health != null) _health.onHealthChanged.RemoveListener(OnHealthChanged);
+        }
+
+        private void OnHealthChanged(float current, float max)
+        {
+            if (_inventory != null && _inventory.HasFullLifePowerCrown)
+            {
+                RecalculateStats();
+            }
         }
 
         public void RecalculateStats()
@@ -65,6 +89,7 @@ namespace CosmicMythos
             float reach = baseReach;
             float moveSpeed = baseMoveSpeed;
             float agility = baseAgility;
+            float fortune = baseFortune;
             int bonusCharges = baseBonusCharges;
             int chargedMultishot = baseChargedMultishot;
             int extraProjectiles = 0;
@@ -82,6 +107,7 @@ namespace CosmicMythos
                     reach += item.reachBonus;
                     moveSpeed += item.moveSpeedBonus;
                     agility += item.agilityBonus;
+                    fortune += item.fortuneBonus;
                     bonusCharges += item.bonusCharges;
                     chargedMultishot += item.chargedMultishotBonus;
                     extraProjectiles += item.extraProjectiles;
@@ -96,8 +122,10 @@ namespace CosmicMythos
                     velocity += blessing.velocityBonus;
                     reach += blessing.reachBonus;
                     agility += blessing.agilityBonus;
+                    fortune += blessing.fortuneBonus;
                     bonusCharges += blessing.bonusCharges;
                     chargedMultishot += blessing.chargedMultishotBonus;
+                    extraProjectiles += blessing.extraProjectiles;
                 }
             }
 
@@ -110,6 +138,7 @@ namespace CosmicMythos
                     cadence += pixie.cadenceBonus;
                     moveSpeed += pixie.moveSpeedBonus;
                     reach += pixie.reachBonus;
+                    fortune += pixie.fortuneBonus;
                 }
             }
 
@@ -117,6 +146,16 @@ namespace CosmicMythos
             cadence += capsuleCadenceBonus;
             reach += capsuleReachBonus;
             moveSpeed += capsuleMoveSpeedBonus;
+            fortune += capsuleFortuneBonus;
+
+            IsCrownActive = _inventory != null
+                && _inventory.HasFullLifePowerCrown
+                && _health != null
+                && _health.currentHealth >= _health.maxHealth - 0.5f;
+            if (IsCrownActive)
+            {
+                powerMult *= 1.65f;
+            }
 
             Power = Mathf.Max(1f, flatPower * powerMult);
             Cadence = Mathf.Max(0.25f, cadence);
@@ -124,6 +163,7 @@ namespace CosmicMythos
             Reach = Mathf.Max(1.5f, reach);
             MoveSpeed = Mathf.Max(1.5f, moveSpeed);
             Agility = Mathf.Max(0.25f, agility);
+            Fortune = fortune;
             BonusCharges = Mathf.Max(0, bonusCharges);
             ChargedMultishot = Mathf.Max(0, chargedMultishot);
             ExtraProjectiles = Mathf.Max(0, extraProjectiles);
@@ -138,6 +178,7 @@ namespace CosmicMythos
             capsuleCadenceBonus = 0f;
             capsuleMoveSpeedBonus = 0f;
             capsuleReachBonus = 0f;
+            capsuleFortuneBonus = 0f;
             RecalculateStats();
         }
 

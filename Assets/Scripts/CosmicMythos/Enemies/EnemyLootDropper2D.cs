@@ -14,6 +14,7 @@ namespace CosmicMythos
         public GameObject shatterSparkPickupPrefab;
         public GameObject soulFirePickupPrefab;
         public GameObject heartPickupPrefab;
+        public GameObject capsulePickupPrefab;
         public GameObject deathBurstVFXPrefab;
 
         [Header("Drop Chances")]
@@ -22,6 +23,7 @@ namespace CosmicMythos
         [Range(0f, 1f)] public float sparkDropChance = 0.12f;
         [Range(0f, 1f)] public float soulFireDropChance = 0.15f;
         [Range(0f, 1f)] public float heartDropChance = 0.18f;
+        [Range(0f, 1f)] public float capsuleDropChance = 0.08f;
 
         private void Awake()
         {
@@ -65,6 +67,11 @@ namespace CosmicMythos
             else if (heartPickupPrefab != null && Random.value <= heartDropChance * boost)
             {
                 SpawnWithJitter(heartPickupPrefab);
+            }
+
+            if (capsulePickupPrefab != null && Random.value <= capsuleDropChance * boost)
+            {
+                SpawnWithJitter(capsulePickupPrefab);
             }
         }
 

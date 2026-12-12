@@ -102,7 +102,8 @@ namespace CosmicMythos
             }
 
             _lastHitTimeByEnemy[id] = now;
-            health.TakeDamage(contactDamage, ignoreIFrames: true);
+            float dmg = SiblingInventory.IsFamiliarEmpowered(orbitCenter) ? contactDamage * 1.65f : contactDamage;
+            health.TakeDamage(dmg, ignoreIFrames: true);
 
             if (CosmicVFXSpawner.Instance != null)
             {

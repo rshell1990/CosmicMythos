@@ -10,6 +10,7 @@ namespace CosmicMythos
     public class SynergyDetector : MonoBehaviour
     {
         private readonly HashSet<string> _discoveredThisRun = new HashSet<string>();
+        public IReadOnlyCollection<string> DiscoveredSynergies => _discoveredThisRun;
         private SiblingInventory _inventory;
         private HymnDeckController _deck;
         private SiblingStats _stats;
@@ -48,6 +49,19 @@ namespace CosmicMythos
             bool hasPierceBounce = HasModule<PiercingBounceModule>();
             bool hasWispSwarm = HasModule<CosmicWispSwarmModule>();
             bool hasSpectral = HasModule<SpectralTearModule>();
+            bool hasChainArc = HasModule<ChainArcModule>();
+            bool hasOrbit = HasModule<OrbitingTearModule>();
+            bool hasCritTooth = HasModule<CriticalToothModule>();
+            bool hasDustOnHit = HasModule<DustOnHitModule>();
+            bool hasProptosis = HasModule<ProptosisModule>();
+            bool hasBoomerang = HasModule<BoomerangReturnModule>();
+            bool hasVenom = HasModule<VenomTearModule>();
+            bool hasFear = HasModule<FearTearModule>();
+            bool hasMagnet = HasModule<MagnetPullModule>();
+            bool hasGodhead = HasModule<GodheadAuraModule>();
+            bool hasCross = HasModule<CrossVolleyModule>();
+            bool hasCoal = HasModule<CoalScalingModule>();
+            bool hasHolyLight = HasModule<HolyLightBeamModule>();
             bool hasSplit = _stats != null && _stats.SplitGenerations >= 2;
 
             bool hasPillarBeamCard = false;
@@ -74,6 +88,51 @@ namespace CosmicMythos
 
             if (hasSpectral && hasPillarBeamCard)
                 TryDiscover("Phantom Sunbeam", "Ghostly precision pairs with the Golden Pillar ray!");
+
+            if (hasChainArc && hasStarTear)
+                TryDiscover("Storm of Tilde", "Electric starlight arcs bridge your fallen tears!");
+
+            if (hasOrbit && hasSplit)
+                TryDiscover("Orbital Tempest", "Swirling shard halos orbit you in endless rings!");
+
+            if (hasCritTooth && hasSplit)
+                TryDiscover("32-Tooth Barrage", "Splitting tears erupt into cascades of critical crimson fangs!");
+
+            if (hasCritTooth && hasHoming)
+                TryDiscover("Guided Execution", "Homing trajectories snap lethal critical fangs onto targets!");
+
+            if (hasCritTooth && hasDustOnHit)
+                TryDiscover("Blood & Gold", "Critical fang impacts shower the arena with Cosmic Dust!");
+
+            if (hasProptosis && (hasSplit || hasCritTooth))
+                TryDiscover("Point-Blank Singularity", "Massive close-range shards obliterate everything in reach!");
+
+            if (hasBoomerang && (hasHoming || hasOrbit))
+                TryDiscover("Lunar Whip", "Returning boomerang trajectories whip back across enemies!");
+
+            if (hasVenom && hasBlightCloud)
+                TryDiscover("Cosmic Plague", "Venomous tears melt foes inside lingering blight clouds!");
+
+            if (hasFear && hasCritTooth)
+                TryDiscover("Dread Fang", "Terrifying crimson fangs scatter panicked enemies!");
+
+            if (hasMagnet && (hasOrbit || hasSplit))
+                TryDiscover("Gravitational Vortex", "Magnetic shard streams yank enemies into spinning orbits!");
+
+            if (hasMagnet && hasBlightCloud)
+                TryDiscover("Magnetic Plague", "Attractor tears drag foes straight into lethal blight clouds!");
+
+            if (hasGodhead && (hasHoming || hasOrbit))
+                TryDiscover("Angelic Halo", "Golden sun-halo tears track enemies and burn everything nearby!");
+
+            if (hasCross && (hasPillarBeamCard || hasSplit))
+                TryDiscover("Fourfold Judgement", "Cardinal cross-volleys unleash devastating 4-way cosmic barrages!");
+
+            if (hasCoal && (hasBoomerang || hasOrbit))
+                TryDiscover("Supernova Coal", "Orbiting and boomerang tears grow to colossal burning scale!");
+
+            if (hasHolyLight && (hasCritTooth || hasChainArc))
+                TryDiscover("Celestial Inquisition", "Holy sky-pillars rain down alongside arcs and critical fangs!");
         }
 
         private bool HasModule<T>() where T : ProjectileBehaviorModule

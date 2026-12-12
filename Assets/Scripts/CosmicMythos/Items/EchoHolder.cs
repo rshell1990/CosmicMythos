@@ -147,6 +147,49 @@ namespace CosmicMythos
                 case EchoEffectType.EchoOfPerthro:
                     RerollRoomPedestals2D();
                     break;
+
+                case EchoEffectType.EchoOfTheSun:
+                    if (_health != null) _health.Heal(_health.maxHealth);
+                    FindFirstObjectByType<CosmicFloorGenerator2D>()?.RevealEntireFloorMap();
+                    DamageNearbyEnemies2D(active.numericValue > 0f ? active.numericValue : 55f, 15f);
+                    CosmicModalUIController.Instance?.ShowPickupBanner(active.echoName, "Full Life restored, floor revealed, and foes scorched!");
+                    break;
+
+                case EchoEffectType.EchoOfTheHermit:
+                    TeleportToRoomType(RoomType.Shop);
+                    CosmicModalUIController.Instance?.ShowPickupBanner(active.echoName, "Warped directly to the Cosmic Shop.");
+                    break;
+
+                case EchoEffectType.EchoOfDoubleDust:
+                    if (_wallet != null)
+                    {
+                        int gainedDust = Mathf.Max(10, _wallet.cosmicDust);
+                        _wallet.AddDust(gainedDust);
+                        _wallet.AddKeys(1);
+                    }
+                    CosmicModalUIController.Instance?.ShowPickupBanner(active.echoName, "Cosmic Dust doubled (+10 min) and +1 Astral Key!");
+                    break;
+
+                case EchoEffectType.EchoOfTheJoker:
+                    TeleportToRoomType(RoomType.Prayer);
+                    CosmicModalUIController.Instance?.ShowPickupBanner(active.echoName, "Warped directly to the Prayer Sanctuary.");
+                    break;
+            }
+        }
+
+        private void DamageNearbyEnemies2D(float damageAmount, float radius)
+        {
+            CosmicAudioManager.Instance?.PlayExplosion();
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.88f, 0.35f), 20, 7f, 0.4f, 0.3f);
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, radius);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D hit = hits[i];
+                if (hit.CompareTag("Enemy") && hit.TryGetComponent(out CosmicHealth enemyHealth) && !enemyHealth.isPlayer)
+                {
+                    enemyHealth.TakeDamage(damageAmount);
+                }
             }
         }
 

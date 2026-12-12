@@ -11,13 +11,23 @@ namespace CosmicMythos
 
         public override void OnProjectileHit(CosmicProjectile2D proj, Collider2D target)
         {
+            if (proj != null) TriggerSolarFlare(proj.transform.position, proj.damage);
+        }
+
+        public override void OnDirectAttackHit(Transform owner, Collider2D target, float hitDamage, Vector3 hitPos)
+        {
+            TriggerSolarFlare(hitPos, hitDamage);
+        }
+
+        private void TriggerSolarFlare(Vector3 origin, float baseDamage)
+        {
             if (solarHazardPrefab != null)
             {
-                Instantiate(solarHazardPrefab, proj.transform.position, Quaternion.identity);
+                Instantiate(solarHazardPrefab, origin, Quaternion.identity);
             }
 
-            float burnDamage = proj.damage * burnDamageMultiplier;
-            Collider2D[] hits = Physics2D.OverlapCircleAll(proj.transform.position, explosionRadius);
+            float burnDamage = baseDamage * burnDamageMultiplier;
+            Collider2D[] hits = Physics2D.OverlapCircleAll(origin, explosionRadius);
             foreach (Collider2D hit in hits)
             {
                 if (hit.CompareTag("Enemy") && hit.TryGetComponent(out CosmicHealth enemyHealth))

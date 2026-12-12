@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CosmicMythos
@@ -15,7 +17,13 @@ namespace CosmicMythos
         private CosmicHealth _health;
         private SiblingStats _stats;
         private SiblingController2D _controller;
+        private SiblingInventory _inventory;
         private Rigidbody2D _rb;
+        private Coroutine _aegisCoroutine;
+
+        public float EffectiveMaxCharge => equippedActiveRelic != null
+            ? equippedActiveRelic.maxChargeRequirement * (_inventory != null && _inventory.HasDoubleActiveCharge ? 2f : 1f)
+            : 0f;
 
         public bool IsReady => equippedActiveRelic != null && currentCharge >= equippedActiveRelic.maxChargeRequirement;
 
@@ -24,6 +32,7 @@ namespace CosmicMythos
             _health = GetComponent<CosmicHealth>();
             _stats = GetComponent<SiblingStats>();
             _controller = GetComponent<SiblingController2D>();
+            _inventory = GetComponent<SiblingInventory>();
             _rb = GetComponent<Rigidbody2D>();
         }
 
@@ -31,10 +40,11 @@ namespace CosmicMythos
         {
             if (equippedActiveRelic == null || Time.timeScale <= 0f) return;
 
+            float maxCap = EffectiveMaxCharge;
             if (equippedActiveRelic.chargeMode == ActiveChargeMode.SecondsCooldown
-                && currentCharge < equippedActiveRelic.maxChargeRequirement)
+                && currentCharge < maxCap)
             {
-                currentCharge = Mathf.Min(equippedActiveRelic.maxChargeRequirement, currentCharge + Time.deltaTime);
+                currentCharge = Mathf.Min(maxCap, currentCharge + Time.deltaTime);
             }
 
             if (Input.GetKeyDown(activateKey) && IsReady)
@@ -47,7 +57,7 @@ namespace CosmicMythos
         {
             if (equippedActiveRelic != null && equippedActiveRelic.chargeMode == ActiveChargeMode.RoomClears)
             {
-                currentCharge = Mathf.Min(equippedActiveRelic.maxChargeRequirement, currentCharge + 1f);
+                currentCharge = Mathf.Min(EffectiveMaxCharge, currentCharge + 1f);
             }
         }
 
@@ -75,7 +85,13 @@ namespace CosmicMythos
         private void TriggerActiveRelic()
         {
             ActiveRelicData relic = equippedActiveRelic;
-            currentCharge = 0f;
+            if (relic.effectType == ActiveRelicEffect.SoulConverter && (_health == null || _health.soulFire < 25f))
+            {
+                CosmicModalUIController.Instance?.ShowPickupBanner("Soul Converter", "Requires at least 25 Soul Fire to convert!");
+                return;
+            }
+
+            currentCharge = Mathf.Max(0f, currentCharge - relic.maxChargeRequirement);
 
             Vector2 aimDir = _controller != null ? _controller.AimDirection : Vector2.right;
             if (relic.effectVFXPrefab != null)
@@ -120,6 +136,34 @@ namespace CosmicMythos
 
                 case ActiveRelicEffect.EternalDiceReroll:
                     RerollNearbyPedestals2D();
+                    break;
+
+                case ActiveRelicEffect.SwarmConjure:
+                    ConjureWispSwarm2D(relic);
+                    break;
+
+                case ActiveRelicEffect.VoidGrimoire:
+                    DamageAllEnemiesInRadius2D(transform.position, Mathf.Max(14f, relic.effectRadius * 2f), scaledDamage * 1.4f);
+                    CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.55f, 0.16f, 0.85f), 26, 8f, 0.45f, 0.35f);
+                    break;
+
+                case ActiveRelicEffect.SoulConverter:
+                    if (_health != null && _health.soulFire >= 25f)
+                    {
+                        _health.TakeDamage(25f, ignoreIFrames: true, bypassSoulFire: false);
+                        _health.IncreaseMaxHealth(15f, healBonusAmount: true);
+                        CosmicAudioManager.Instance?.PlaySoulFire();
+                        CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.42f, 0.55f), 16, 5f, 0.38f, 0.28f);
+                        CosmicModalUIController.Instance?.ShowPickupBanner("Soul Converter", "25 Soul Fire transmuted into +15 Max Life!");
+                    }
+                    break;
+
+                case ActiveRelicEffect.CosmicD20PickupReroll:
+                    RerollNearbyLoosePickups2D(relic);
+                    break;
+
+                case ActiveRelicEffect.AstralAegisShield:
+                    ActivateAstralAegis2D(relic.effectRadius > 0.5f ? relic.effectRadius : 5.5f, scaledDamage * 0.45f);
                     break;
             }
         }
@@ -217,6 +261,112 @@ namespace CosmicMythos
                 "Die of the Mother",
                 rerolled > 0 ? $"Rerolled {rerolled} pedestal(s) in the chamber!" : "No pedestals nearby to reroll."
             );
+        }
+
+        private void ConjureWispSwarm2D(ActiveRelicData relic)
+        {
+            GameObject wispPrefab = relic.summonPrefab;
+            if (wispPrefab == null && TryGetComponent(out DevotionThresholdManager devMgr))
+            {
+                wispPrefab = devMgr.wispMinionPrefab;
+            }
+            if (wispPrefab == null) return;
+
+            int baseCount = Mathf.Max(2, Mathf.RoundToInt(relic.effectPower));
+            if (SiblingInventory.IsFamiliarEmpowered(transform))
+            {
+                baseCount += 2;
+            }
+
+            CosmicWispMinion2D.SpawnSwarm(wispPrefab, transform, transform.position, baseCount);
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.55f, 0.95f, 1f), 12, 4.5f, 0.35f, 0.28f);
+        }
+
+        private void ActivateAstralAegis2D(float duration, float tickDamage)
+        {
+            if (_health != null)
+            {
+                _health.GrantTemporaryInvulnerability(duration);
+            }
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.9f, 0.45f), 18, 5.5f, 0.4f, 0.3f);
+            CosmicModalUIController.Instance?.ShowPickupBanner("VEIL OF THE FIRST NIGHT", $"Invulnerable for {duration:F1}s!");
+
+            if (_aegisCoroutine != null) StopCoroutine(_aegisCoroutine);
+            _aegisCoroutine = StartCoroutine(AegisAuraRoutine(duration, tickDamage));
+        }
+
+        private IEnumerator AegisAuraRoutine(float duration, float contactDamage)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, 1.9f);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    if (hits[i].CompareTag("Enemy") && hits[i].TryGetComponent(out CosmicHealth enemyHp) && !enemyHp.isPlayer)
+                    {
+                        enemyHp.TakeDamage(contactDamage);
+                        CosmicVFXSpawner.Instance?.SpawnHitSparks(hits[i].transform.position, new Color(1f, 0.9f, 0.45f));
+                    }
+                }
+                elapsed += 0.25f;
+                yield return new WaitForSeconds(0.25f);
+            }
+            _aegisCoroutine = null;
+        }
+
+        private void RerollNearbyLoosePickups2D(ActiveRelicData relic)
+        {
+            if (relic == null || relic.d20PickupPool == null || relic.d20PickupPool.Count == 0)
+            {
+                CosmicModalUIController.Instance?.ShowPickupBanner("The D20 Shard", "No pickup pool configured.");
+                return;
+            }
+
+            const float radius = 16f;
+            List<GameObject> toReplace = new List<GameObject>();
+            CollectPickupsInRange<CurrencyWorldPickup2D>(radius, toReplace);
+            CollectPickupsInRange<HealthPickup2D>(radius, toReplace);
+            CollectPickupsInRange<SoulFirePickup2D>(radius, toReplace);
+            CollectPickupsInRange<VoidAshPickup2D>(radius, toReplace);
+            CollectPickupsInRange<EchoWorldPickup2D>(radius, toReplace);
+            CollectPickupsInRange<CapsuleWorldPickup2D>(radius, toReplace);
+
+            for (int i = 0; i < toReplace.Count; i++)
+            {
+                GameObject oldObj = toReplace[i];
+                if (oldObj == null) continue;
+                Vector3 pos = oldObj.transform.position;
+                Transform parent = oldObj.transform.parent;
+                Destroy(oldObj);
+
+                GameObject nextPrefab = relic.d20PickupPool[Random.Range(0, relic.d20PickupPool.Count)];
+                if (nextPrefab != null)
+                {
+                    Instantiate(nextPrefab, pos, Quaternion.identity, parent);
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(pos, new Color(0.55f, 0.95f, 1f));
+                }
+            }
+
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                "The D20 Shard",
+                toReplace.Count > 0 ? $"Transmuted {toReplace.Count} drop(s) in the chamber!" : "No loose drops nearby to reroll."
+            );
+        }
+
+        private void CollectPickupsInRange<T>(float radius, List<GameObject> results) where T : Component
+        {
+            T[] found = FindObjectsByType<T>(FindObjectsSortMode.None);
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (found[i] != null && Vector2.Distance(transform.position, found[i].transform.position) <= radius)
+                {
+                    results.Add(found[i].gameObject);
+                }
+            }
         }
     }
 }

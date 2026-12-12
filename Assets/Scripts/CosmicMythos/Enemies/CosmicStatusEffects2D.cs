@@ -19,6 +19,8 @@ namespace CosmicMythos
         private float _chillTimer;
         private float _chillSpeedMult = 1f;
 
+        private float _fearTimer;
+
         public static void ApplyBurn(GameObject target, float damagePerTick, float duration = 3.0f)
         {
             if (target == null || damagePerTick <= 0f) return;
@@ -36,6 +38,19 @@ namespace CosmicMythos
             fx._chillSpeedMult = Mathf.Min(fx._chillSpeedMult, Mathf.Clamp(speedMultiplier, 0.25f, 1f));
             fx._chillTimer = Mathf.Max(fx._chillTimer, duration);
             if (fx._ai != null) fx._ai.speedMultiplier = fx._chillSpeedMult;
+        }
+
+        public static void ApplyFear(GameObject target, float duration = 2.5f)
+        {
+            if (target == null) return;
+
+            CosmicStatusEffects2D fx = GetOrAdd(target);
+            fx._fearTimer = Mathf.Max(fx._fearTimer, duration);
+            if (fx._ai != null && !fx._ai.isMiniboss)
+            {
+                fx._ai.isFeared = true;
+            }
+            CosmicVFXSpawner.Instance?.SpawnHitSparks(target.transform.position, new Color(0.68f, 0.35f, 0.95f));
         }
 
         private static CosmicStatusEffects2D GetOrAdd(GameObject target)
@@ -81,6 +96,15 @@ namespace CosmicMythos
                 {
                     _chillSpeedMult = 1f;
                     if (_ai != null) _ai.speedMultiplier = 1f;
+                }
+            }
+
+            if (_fearTimer > 0f)
+            {
+                _fearTimer -= Time.deltaTime;
+                if (_fearTimer <= 0f && _ai != null)
+                {
+                    _ai.isFeared = false;
                 }
             }
         }

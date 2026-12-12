@@ -70,30 +70,35 @@ namespace CosmicMythos
 
             if (!allowLethalSacrifice && health.currentHealth <= healthSacrificeCost)
             {
-                Debug.Log("Not enough life force to offer a prayer.");
+                CosmicModalUIController.Instance?.ShowPickupBanner("Insufficient Life", "Need more Base Life to offer a prayer.");
                 return;
             }
 
             health.TakeDamage(healthSacrificeCost, ignoreIFrames: true);
             _prayersUsed++;
 
-            GodBlessingData granted = RollWeightedBlessing(deck);
+            GodBlessingData granted = RollWeightedBlessing(deck, inventory);
             if (granted != null)
             {
                 inventory.AddBlessing(granted);
+                CosmicAudioManager.Instance?.PlaySoulFire();
                 if (prayerBurstVFX != null) prayerBurstVFX.Play();
-                Debug.Log($"Prayer answered by {granted.patronGod}: Granted {granted.blessingName}!");
+            }
+
+            if (_prayersUsed >= maxPrayersPerAltar)
+            {
+                InteractionPromptHUD.Instance?.HidePrompt(this);
             }
         }
 
-        private GodBlessingData RollWeightedBlessing(HymnDeckController deck)
+        private GodBlessingData RollWeightedBlessing(HymnDeckController deck, SiblingInventory inventory)
         {
             List<GodBlessingData> weightedPool = new List<GodBlessingData>();
 
             for (int i = 0; i < allBlessings.Count; i++)
             {
                 GodBlessingData blessing = allBlessings[i];
-                if (blessing == null) continue;
+                if (blessing == null || (inventory != null && inventory.HasBlessing(blessing))) continue;
 
                 int devotion = deck != null ? deck.GetDevotion(blessing.patronGod) : 0;
                 int tickets = 1 + (devotion * devotionWeightMultiplier);
@@ -101,6 +106,14 @@ namespace CosmicMythos
                 for (int t = 0; t < tickets; t++)
                 {
                     weightedPool.Add(blessing);
+                }
+            }
+
+            if (weightedPool.Count == 0)
+            {
+                for (int i = 0; i < allBlessings.Count; i++)
+                {
+                    if (allBlessings[i] != null) weightedPool.Add(allBlessings[i]);
                 }
             }
 

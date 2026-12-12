@@ -28,8 +28,9 @@ namespace CosmicMythos
     public enum HymnCastStyle
     {
         Projectiles,
-        PillarBeam, // Brimstone-style piercing laser ray(s)
-        RadialNova  // Close-quarters shockwave ring around player
+        PillarBeam,   // Brimstone-style piercing laser ray(s)
+        RadialNova,   // Close-quarters shockwave ring around player
+        ExplosiveOrb  // Dr. Fetus / Ipecac-style explosive Shatter Orb(s)
     }
 
     [Serializable]

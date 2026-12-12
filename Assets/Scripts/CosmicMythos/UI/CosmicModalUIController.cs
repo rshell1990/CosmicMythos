@@ -51,6 +51,7 @@ namespace CosmicMythos
         [Header("Pillar Hub Starlight Upgrades")]
         public GameObject pillarHubPanel;
         public TextMeshProUGUI hubStarlightText;
+        public TextMeshProUGUI hubSecretsText;
         public Transform hubUpgradeContainer;
         public GameObject hubUpgradeButtonPrefab;
         public Button hubCloseButton;
@@ -62,10 +63,17 @@ namespace CosmicMythos
         public Button summaryRestartButton;
         public Button summaryCharSelectButton;
         public Button summaryPillarHubButton;
+        public Button summaryVictoryLapButton;
+
+        [Header("Controls & Field Guide Modal (F1)")]
+        public GameObject guidePanel;
+        public TextMeshProUGUI guideBodyText;
+        public Button guideCloseButton;
 
         private float _bannerTimer;
         private bool _isPaused;
         private Action<HymnAttackData> _onDraftSelected;
+        private readonly Queue<(string title, string subtitle)> _bannerQueue = new Queue<(string, string)>();
 
         private void Awake()
         {
@@ -82,6 +90,9 @@ namespace CosmicMythos
             if (pausePanel != null) pausePanel.SetActive(false);
             if (pillarHubPanel != null) pillarHubPanel.SetActive(false);
             if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
+            if (guidePanel != null) guidePanel.SetActive(false);
+
+            if (guideCloseButton != null) guideCloseButton.onClick.AddListener(ToggleGuide);
 
             if (forgeCloseButton != null) forgeCloseButton.onClick.AddListener(CloseShopForge);
             if (hubCloseButton != null) hubCloseButton.onClick.AddListener(ClosePillarHub);
@@ -116,6 +127,11 @@ namespace CosmicMythos
                 if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
                 OpenPillarHub();
             });
+            if (summaryVictoryLapButton != null) summaryVictoryLapButton.onClick.AddListener(() =>
+            {
+                if (runSummaryPanel != null) runSummaryPanel.SetActive(false);
+                CosmicRunManager.Instance?.StartVictoryLap();
+            });
         }
 
         private void Update()
@@ -123,14 +139,33 @@ namespace CosmicMythos
             if (_bannerTimer > 0f)
             {
                 _bannerTimer -= Time.unscaledDeltaTime;
-                if (_bannerTimer <= 0f && pickupBannerRoot != null)
+                if (_bannerTimer <= 0f)
                 {
-                    pickupBannerRoot.SetActive(false);
+                    if (_bannerQueue.Count > 0)
+                    {
+                        var next = _bannerQueue.Dequeue();
+                        DisplayBannerImmediate(next.title, next.subtitle);
+                    }
+                    else if (pickupBannerRoot != null)
+                    {
+                        pickupBannerRoot.SetActive(false);
+                    }
                 }
+            }
+
+            if (Input.GetKeyDown(KeyCode.F1))
+            {
+                ToggleGuide();
             }
 
             if (Input.GetKeyDown(KeyCode.Escape))
             {
+                if (guidePanel != null && guidePanel.activeSelf)
+                {
+                    ToggleGuide();
+                    return;
+                }
+
                 bool blockingModal = (draftPanel != null && draftPanel.activeSelf)
                     || (forgePanel != null && forgePanel.activeSelf)
                     || (characterSelectPanel != null && characterSelectPanel.activeSelf)
@@ -148,6 +183,17 @@ namespace CosmicMythos
         {
             if (pickupBannerRoot == null) return;
 
+            if (_bannerTimer > 0f)
+            {
+                if (_bannerQueue.Count < 4) _bannerQueue.Enqueue((title, subtitle));
+                return;
+            }
+
+            DisplayBannerImmediate(title, subtitle);
+        }
+
+        private void DisplayBannerImmediate(string title, string subtitle)
+        {
             if (pickupTitleText != null) pickupTitleText.text = title.ToUpperInvariant();
             if (pickupSubtitleText != null) pickupSubtitleText.text = subtitle;
 
@@ -289,6 +335,14 @@ namespace CosmicMythos
             if (_isPaused) RefreshPauseStats();
         }
 
+        public void ToggleGuide()
+        {
+            if (guidePanel == null) return;
+            bool next = !guidePanel.activeSelf;
+            guidePanel.SetActive(next);
+            Time.timeScale = next ? 0f : (_isPaused ? 0f : 1f);
+        }
+
         public void ClosePause()
         {
             _isPaused = false;
@@ -314,14 +368,16 @@ namespace CosmicMythos
                 ? $"Floor {mgr.currentFloor} ({mgr.floorGenerator.activeGodTheme}) | Seed: COSM-{mgr.floorGenerator.ActiveRunSeed}\nTime: {mgr.GetFormattedRunTime()} | Rooms: {mgr.roomsCleared} | Slain: {mgr.enemiesDefeated}"
                 : "Floor 1";
 
+            string crownTag = stats.IsCrownActive ? " [CROWN 1.65x]" : string.Empty;
             string statsSummary =
                 $"{floorInfo}\n\n" +
-                $"Power: {stats.Power:F1}\n" +
+                $"Power: {stats.Power:F1}{crownTag}\n" +
                 $"Cadence: {stats.Cadence:F2}x\n" +
                 $"Velocity: {stats.Velocity:F1}\n" +
                 $"Reach: {stats.Reach:F1}\n" +
                 $"Move Speed: {stats.MoveSpeed:F1}\n" +
                 $"Agility: {stats.Agility:F2}\n" +
+                $"Fortune: {stats.Fortune:F1}\n" +
                 $"Bonus Charges: +{stats.BonusCharges}\n" +
                 $"Split Gen: {stats.SplitGenerations} ({1 << stats.SplitGenerations}x)";
 
@@ -360,6 +416,11 @@ namespace CosmicMythos
             SiblingInventory inv = player.GetComponent<SiblingInventory>();
             if (inv != null)
             {
+                if (inv.ExtraLivesRemaining > 0)
+                {
+                    sb.AppendLine($"<b>EXTRA LIVES:</b> {inv.ExtraLivesRemaining} remaining");
+                    sb.AppendLine();
+                }
                 sb.AppendLine($"<b>RELICS ({inv.collectedRelics.Count})</b>");
                 if (inv.collectedRelics.Count == 0)
                 {
@@ -416,6 +477,17 @@ namespace CosmicMythos
                 foreach (GodAspect god in devMgr.AwakenedTransformations)
                 {
                     sb.AppendLine($"- {DevotionThresholdManager.GetTransformationTitle(god)} ({god})");
+                }
+                sb.AppendLine();
+            }
+
+            SynergyDetector syn = player.GetComponent<SynergyDetector>();
+            if (syn != null && syn.DiscoveredSynergies.Count > 0)
+            {
+                sb.AppendLine($"<b>SYNERGIES ({syn.DiscoveredSynergies.Count})</b>");
+                foreach (string synName in syn.DiscoveredSynergies)
+                {
+                    sb.AppendLine($"- {synName}");
                 }
             }
 
@@ -489,7 +561,15 @@ namespace CosmicMythos
             CosmicRunManager mgr = CosmicRunManager.Instance;
             if (hubStarlightText != null && mgr != null)
             {
-                hubStarlightText.text = $"Saved Starlight: {mgr.savedStarlight}";
+                int unlocked = CosmicUnlockTracker.GetUnlockedCount();
+                int total = CosmicUnlockTracker.GetTotalMilestoneCount();
+                int streak = CosmicUnlockTracker.GetCurrentWinStreak();
+                hubStarlightText.text = $"Saved Starlight: {mgr.savedStarlight}   |   Secrets: {unlocked}/{total}   |   Win Streak: {streak}";
+            }
+
+            if (hubSecretsText != null)
+            {
+                hubSecretsText.text = CosmicUnlockTracker.GetDetailedSecretsText();
             }
 
             if (hubUpgradeContainer == null || hubUpgradeButtonPrefab == null || mgr == null) return;
@@ -553,9 +633,14 @@ namespace CosmicMythos
 
                 summaryBodyText.text =
                     $"Floor Reached: {floorReached}\n" +
-                    $"Starlight Earned: +{starlightEarned}\n" +
+                    $"Starlight Earned: +{starlightEarned}  |  Win Streak: {CosmicUnlockTracker.GetCurrentWinStreak()} (Best: {CosmicUnlockTracker.GetBestWinStreak()})\n" +
                     $"Total Starlight: {totalStarlight}" +
                     telemetryLine;
+            }
+
+            if (summaryVictoryLapButton != null)
+            {
+                summaryVictoryLapButton.gameObject.SetActive(victory);
             }
 
             runSummaryPanel.SetActive(true);

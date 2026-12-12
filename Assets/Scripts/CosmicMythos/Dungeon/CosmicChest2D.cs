@@ -13,6 +13,7 @@ namespace CosmicMythos
         [Header("Chest Rules")]
         public bool requiresAstralKey = true;
         public bool isSpikedChest = false;
+        public bool isCrimsonChest = false;
         public float spikeDamage = 10f;
         public KeyCode openKey = KeyCode.F;
 
@@ -20,6 +21,9 @@ namespace CosmicMythos
         public List<GameObject> pickupLootPool = new List<GameObject>();
         public int pickupSpawnCount = 2;
         public GameObject optionalRelicPedestalPrefab;
+        public GameObject voidAshPrefab;
+        public GameObject soulFirePrefab;
+        public GameObject enemyAmbushPrefab;
         [Range(0f, 1f)] public float relicDropChance = 0.45f;
 
         private bool _isOpened;
@@ -49,7 +53,9 @@ namespace CosmicMythos
             {
                 string label = isSpikedChest
                     ? $"[{openKey}] Open Mimic Chest (-{spikeDamage:F0} Life)"
-                    : (requiresAstralKey ? $"[{openKey}] Unlock Golden Chest (1 Astral Key)" : $"[{openKey}] Open Cosmic Chest");
+                    : (isCrimsonChest
+                        ? $"[{openKey}] Open Crimson Pact Chest"
+                        : (requiresAstralKey ? $"[{openKey}] Unlock Golden Chest (1 Astral Key)" : $"[{openKey}] Open Cosmic Chest"));
                 InteractionPromptHUD.Instance?.ShowPrompt(this, label);
             }
         }
@@ -81,7 +87,14 @@ namespace CosmicMythos
             _isOpened = true;
             InteractionPromptHUD.Instance?.HidePrompt(this);
             CosmicAudioManager.Instance?.PlayPickup();
-            CosmicVFXSpawner.Instance?.SpawnHitSparks(transform.position, new Color(1f, 0.85f, 0.25f));
+            CosmicVFXSpawner.Instance?.SpawnHitSparks(transform.position, isCrimsonChest ? new Color(0.88f, 0.18f, 0.35f) : new Color(1f, 0.85f, 0.25f));
+
+            if (isCrimsonChest)
+            {
+                ResolveCrimsonChest();
+                Destroy(gameObject);
+                return;
+            }
 
             int count = isSpikedChest ? pickupSpawnCount + 2 : pickupSpawnCount;
             if (optionalRelicPedestalPrefab != null && Random.value <= relicDropChance)
@@ -100,6 +113,49 @@ namespace CosmicMythos
             }
 
             Destroy(gameObject);
+        }
+
+        private void ResolveCrimsonChest()
+        {
+            float roll = Random.value;
+            if (roll < 0.3f)
+            {
+                if (voidAshPrefab != null) Instantiate(voidAshPrefab, transform.position + Vector3.left * 0.45f, Quaternion.identity);
+                if (soulFirePrefab != null) Instantiate(soulFirePrefab, transform.position + Vector3.right * 0.45f, Quaternion.identity);
+                CosmicModalUIController.Instance?.ShowPickupBanner("Crimson Pact Chest", "Revealed Void Ash & Soul Fire!");
+            }
+            else if (roll < 0.55f && optionalRelicPedestalPrefab != null)
+            {
+                Instantiate(optionalRelicPedestalPrefab, transform.position, Quaternion.identity);
+                CosmicModalUIController.Instance?.ShowPickupBanner("Crimson Pact Chest", "A Relic emerges from the crimson void!");
+            }
+            else if (roll < 0.78f && TeleportPlayerToPrayerRoom())
+            {
+                CosmicModalUIController.Instance?.ShowPickupBanner("CRIMSON TELEPORT!", "Pulled straight into the Prayer Sanctuary!");
+            }
+            else if (enemyAmbushPrefab != null)
+            {
+                Instantiate(enemyAmbushPrefab, transform.position + Vector3.left * 0.9f, Quaternion.identity, transform.parent);
+                Instantiate(enemyAmbushPrefab, transform.position + Vector3.right * 0.9f, Quaternion.identity, transform.parent);
+                CosmicModalUIController.Instance?.ShowPickupBanner("Crimson Ambush!", "Two Void Chasers sprang from the chest!");
+            }
+        }
+
+        private bool TeleportPlayerToPrayerRoom()
+        {
+            if (_playerObj == null) return false;
+            IslandCombatController2D[] rooms = FindObjectsByType<IslandCombatController2D>(FindObjectsSortMode.None);
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                if (rooms[i].roomType == RoomType.Prayer)
+                {
+                    Vector2 dest = rooms[i].transform.position;
+                    if (_playerObj.TryGetComponent(out Rigidbody2D rb)) rb.position = dest;
+                    else _playerObj.transform.position = dest;
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

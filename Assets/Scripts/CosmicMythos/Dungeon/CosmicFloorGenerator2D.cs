@@ -133,6 +133,14 @@ namespace CosmicMythos
             }
 
             float sizeMultiplier = (floorNumber % 2 == 0) ? 1.35f : 1.0f;
+            if (FloorCurseManager.Instance != null)
+            {
+                FloorCurseManager.Instance.RollCurseForFloor(floorNumber);
+                if (FloorCurseManager.IsLabyrinthCurseActive)
+                {
+                    sizeMultiplier *= 1.45f;
+                }
+            }
             int targetMainRooms = Mathf.RoundToInt(baseFloor1RoomCount * sizeMultiplier);
 
             Vector2Int center = new Vector2Int(gridSize / 2, gridSize / 2);
@@ -178,7 +186,7 @@ namespace CosmicMythos
                 }
             }
 
-            EnsureMinimumDeadEnds(4);
+            EnsureMinimumDeadEnds(FloorCurseManager.IsLabyrinthCurseActive ? 5 : 4);
             LinkAllNeighbors();
             AssignSpecialRooms();
             PlaceSecretRooms(2);
@@ -186,6 +194,21 @@ namespace CosmicMythos
 
             MarkRoomVisited(center);
             OnFloorGenerated?.Invoke();
+
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player != null && player.TryGetComponent(out SiblingInventory inv) && inv.HasFullMapReveal)
+            {
+                RevealEntireFloorMap();
+            }
+        }
+
+        public void RevealEntireFloorMap()
+        {
+            foreach (RoomNode node in _grid.Values)
+            {
+                node.revealed = true;
+            }
+            OnMapUpdated?.Invoke();
         }
 
         public void MarkRoomVisited(Vector2Int pos)
@@ -258,7 +281,9 @@ namespace CosmicMythos
                 deadEnds.RemoveAt(0);
             }
 
-            RoomType[] deadEndRoles = { RoomType.Relic, RoomType.Shop, RoomType.Prayer };
+            RoomType[] deadEndRoles = FloorCurseManager.IsLabyrinthCurseActive
+                ? new[] { RoomType.Relic, RoomType.Relic, RoomType.Shop, RoomType.Prayer }
+                : new[] { RoomType.Relic, RoomType.Shop, RoomType.Prayer };
             foreach (RoomType role in deadEndRoles)
             {
                 if (deadEnds.Count == 0) break;

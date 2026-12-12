@@ -16,6 +16,25 @@ namespace CosmicMythos
 
         public List<ProjectileBehaviorModule> ActiveModules { get; private set; } = new List<ProjectileBehaviorModule>();
         public bool HasRoomShieldMantle { get; private set; }
+        public bool HasFamiliarEmpower { get; private set; }
+        public bool HasFullMapReveal { get; private set; }
+        public bool HasFullLifePowerCrown { get; private set; }
+        public bool HasDoubleActiveCharge { get; private set; }
+        public bool HasLowHealthSoulShield { get; private set; }
+        public int ExtraLivesRemaining { get; private set; }
+        public static bool ShowAllEnemyHealthBars { get; private set; }
+        public static bool HasBonusChoiceActive { get; private set; }
+        public static bool HasShopDiscountActive { get; private set; }
+        public static bool HasDoublePickupYield { get; private set; }
+        public static bool HasPositiveCapsules { get; private set; }
+        public static bool HasShopRestock { get; private set; }
+
+        private bool _scapularUsedThisRoom;
+
+        public static bool IsFamiliarEmpowered(Transform owner)
+        {
+            return owner != null && owner.TryGetComponent(out SiblingInventory inv) && inv.HasFamiliarEmpower;
+        }
 
         public event Action OnInventoryChanged;
 
@@ -33,6 +52,8 @@ namespace CosmicMythos
             RebuildModulesAndStats();
         }
 
+        public bool HasRelic(EmotionItemData relic) => relic != null && collectedRelics.Contains(relic);
+
         public void AddRelic(EmotionItemData newRelic)
         {
             if (newRelic == null) return;
@@ -45,6 +66,14 @@ namespace CosmicMythos
 
             if (_health != null)
             {
+                if (newRelic.maxHealthBonus != 0f)
+                {
+                    _health.IncreaseMaxHealth(newRelic.maxHealthBonus, healBonusAmount: true);
+                }
+                if (newRelic.healOnPickup > 0f)
+                {
+                    _health.Heal(newRelic.healOnPickup);
+                }
                 if (newRelic.maxSoulFireBonus != 0f)
                 {
                     _health.IncreaseMaxSoulFire(newRelic.maxSoulFireBonus);
@@ -52,6 +81,10 @@ namespace CosmicMythos
                 if (newRelic.soulFireOnPickup > 0f)
                 {
                     _health.AddSoulFire(newRelic.soulFireOnPickup);
+                }
+                if (newRelic.voidAshOnPickup > 0f)
+                {
+                    _health.AddVoidAsh(newRelic.voidAshOnPickup);
                 }
             }
 
@@ -65,20 +98,48 @@ namespace CosmicMythos
                 SpawnShootingFamiliar(newRelic.shootingFamiliarPrefab);
             }
 
+            if (newRelic.wispsOnPickup > 0 && newRelic.bonusWispPrefab != null)
+            {
+                CosmicWispMinion2D.SpawnSwarm(newRelic.bonusWispPrefab, transform, transform.position, newRelic.wispsOnPickup);
+            }
+
+            if (newRelic.extraLives > 0)
+            {
+                ExtraLivesRemaining += newRelic.extraLives;
+            }
+
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
 
+            if (newRelic.grantsFullMapReveal)
+            {
+                FindFirstObjectByType<CosmicFloorGenerator2D>()?.RevealEntireFloorMap();
+            }
+
             CosmicModalUIController.Instance?.ShowPickupBanner(newRelic.itemName, newRelic.loreDescription);
         }
+
+        public bool HasBlessing(GodBlessingData blessing) => blessing != null && grantedBlessings.Contains(blessing);
 
         public void AddBlessing(GodBlessingData blessing)
         {
             if (blessing == null) return;
             grantedBlessings.Add(blessing);
 
-            if (_health != null && blessing.soulFireGranted > 0f)
+            if (_health != null)
             {
-                _health.AddSoulFire(blessing.soulFireGranted);
+                if (blessing.maxHealthBonus != 0f)
+                {
+                    _health.IncreaseMaxHealth(blessing.maxHealthBonus, healBonusAmount: true);
+                }
+                if (blessing.soulFireGranted > 0f)
+                {
+                    _health.AddSoulFire(blessing.soulFireGranted);
+                }
+                if (blessing.voidAshGranted > 0f)
+                {
+                    _health.AddVoidAsh(blessing.voidAshGranted);
+                }
             }
 
             RebuildModulesAndStats();
@@ -87,10 +148,20 @@ namespace CosmicMythos
             CosmicModalUIController.Instance?.ShowPickupBanner(blessing.blessingName, blessing.description);
         }
 
+        public bool TryConsumeExtraLife()
+        {
+            if (ExtraLivesRemaining <= 0) return false;
+            ExtraLivesRemaining--;
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
         public void ResetForNewRun()
         {
             collectedRelics.Clear();
             grantedBlessings.Clear();
+            ExtraLivesRemaining = 0;
+            _scapularUsedThisRoom = false;
             ClearOrbitals();
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
@@ -157,22 +228,57 @@ namespace CosmicMythos
 
         public void RefreshRoomShieldMantle()
         {
+            _scapularUsedThisRoom = false;
             if (HasRoomShieldMantle && _health != null)
             {
                 _health.SetMantleShield(true);
             }
         }
 
+        public void TryTriggerScapular(float currentHealth)
+        {
+            if (!HasLowHealthSoulShield || _scapularUsedThisRoom || _health == null) return;
+            if (currentHealth <= 0f || currentHealth > 25f) return;
+
+            _scapularUsedThisRoom = true;
+            _health.AddSoulFire(25f);
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(0.45f, 0.92f, 1f), 14, 5f, 0.35f, 0.25f);
+            CosmicModalUIController.Instance?.ShowPickupBanner("SCAPULAR SALVATION!", "+25 Soul Fire Shield at critical Life!");
+        }
+
         private void RebuildModulesAndStats()
         {
             ActiveModules.Clear();
             HasRoomShieldMantle = false;
+            HasFamiliarEmpower = false;
+            HasFullMapReveal = false;
+            HasFullLifePowerCrown = false;
+            HasDoubleActiveCharge = false;
+            HasLowHealthSoulShield = false;
+            ShowAllEnemyHealthBars = false;
+            HasBonusChoiceActive = false;
+            HasShopDiscountActive = false;
+            HasDoublePickupYield = false;
+            HasPositiveCapsules = false;
+            HasShopRestock = false;
 
             for (int i = 0; i < collectedRelics.Count; i++)
             {
                 EmotionItemData item = collectedRelics[i];
                 if (item == null) continue;
                 if (item.grantsRoomShieldMantle) HasRoomShieldMantle = true;
+                if (item.grantsFamiliarEmpower) HasFamiliarEmpower = true;
+                if (item.grantsFullMapReveal) HasFullMapReveal = true;
+                if (item.grantsFullLifeDamageBonus) HasFullLifePowerCrown = true;
+                if (item.grantsDoubleActiveCharge) HasDoubleActiveCharge = true;
+                if (item.grantsLowHealthSoulShield) HasLowHealthSoulShield = true;
+                if (item.grantsEnemyHealthBars) ShowAllEnemyHealthBars = true;
+                if (item.grantsBonusChoicePedestal) HasBonusChoiceActive = true;
+                if (item.grantsShopDiscount) HasShopDiscountActive = true;
+                if (item.grantsDoublePickupYield) HasDoublePickupYield = true;
+                if (item.grantsPositiveCapsules) HasPositiveCapsules = true;
+                if (item.grantsShopRestock) HasShopRestock = true;
                 if (item.behaviorModules == null) continue;
 
                 for (int m = 0; m < item.behaviorModules.Count; m++)

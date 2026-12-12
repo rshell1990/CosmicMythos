@@ -152,6 +152,11 @@ namespace CosmicMythos
                 if (prefab == null) continue;
 
                 GameObject enemy = Instantiate(prefab, point.position, Quaternion.identity, transform);
+                if (CosmicRunManager.Instance != null && CosmicRunManager.Instance.victoryLapCount > 0 && enemy.TryGetComponent(out CosmicHealth eHp))
+                {
+                    eHp.maxHealth *= CosmicRunManager.Instance.EnemyHealthLoopMultiplier;
+                    eHp.currentHealth = eHp.maxHealth;
+                }
                 if (roomType == RoomType.Standard && Random.value <= championSpawnChance)
                 {
                     ChampionEnemy2D.ApplyRandomChampion(enemy);

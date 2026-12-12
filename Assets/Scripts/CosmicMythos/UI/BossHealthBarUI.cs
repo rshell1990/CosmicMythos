@@ -37,6 +37,12 @@ namespace CosmicMythos
             if (bossTitleText != null) bossTitleText.text = bossTitle.ToUpperInvariant();
             if (barRoot != null) barRoot.SetActive(true);
 
+            CosmicAudioManager.Instance?.PlayBossRoar();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                $"GUARDIAN: {bossTitle.ToUpperInvariant()}",
+                "Defeat the Floor Guardian to open the Ascension Portal!"
+            );
+
             HandleBossHealthChanged(_boundBoss.currentHealth, _boundBoss.maxHealth);
         }
 

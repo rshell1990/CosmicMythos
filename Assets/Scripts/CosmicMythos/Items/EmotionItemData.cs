@@ -27,17 +27,35 @@ namespace CosmicMythos
         public int extraProjectiles = 0;
         public int splitGenerationBonus = 0; // Chapter 1: 2 -> 4 -> 8 -> 16 -> 32
         public int extraPixieSlots = 0;
+        public float fortuneBonus = 0f;
 
         [Header("Health & Soul Fire")]
+        public float maxHealthBonus = 0f;
+        public float healOnPickup = 0f;
         public float soulFireOnPickup = 0f;
         public float maxSoulFireBonus = 0f;
+        public float voidAshOnPickup = 0f;
         public bool grantsRoomShieldMantle = false;
+        public bool grantsEnemyHealthBars = false;
+        public bool grantsBonusChoicePedestal = false;
+        public bool grantsFullMapReveal = false;
+        public bool grantsFullLifeDamageBonus = false;
+        public bool grantsShopDiscount = false;
+        public bool grantsDoubleActiveCharge = false;
+        public bool grantsLowHealthSoulShield = false;
+        public bool grantsDoublePickupYield = false;
+        public bool grantsPositiveCapsules = false;
+        public bool grantsShopRestock = false;
+        public int extraLives = 0;
 
-        [Header("Familiars (Orbital & Trailing Shooter)")]
+        [Header("Familiars (Orbital, Trailing Shooter & Swarm)")]
         public bool grantsOrbitalFamiliar = false;
         public GameObject orbitalFamiliarPrefab;
         public bool grantsShootingFamiliar = false;
         public GameObject shootingFamiliarPrefab;
+        public bool grantsFamiliarEmpower = false;
+        public int wispsOnPickup = 0;
+        public GameObject bonusWispPrefab;
 
         [Header("Behavioral Synergy Modules")]
         public List<ProjectileBehaviorModule> behaviorModules = new List<ProjectileBehaviorModule>();

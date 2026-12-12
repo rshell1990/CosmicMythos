@@ -18,11 +18,15 @@ namespace CosmicMythos
         public float velocityBonus = 0f;
         public float reachBonus = 0f;
         public float agilityBonus = 0f;
+        public float fortuneBonus = 0f;
         public int bonusCharges = 0;
         public int chargedMultishotBonus = 0;
+        public int extraProjectiles = 0;
 
-        [Header("Health & Soul Fire")]
+        [Header("Health, Soul Fire & Void Ash")]
+        public float maxHealthBonus = 0f;
         public float soulFireGranted = 0f;
+        public float voidAshGranted = 0f;
 
         [Header("Optional Projectile Behavior")]
         public List<ProjectileBehaviorModule> grantedModules = new List<ProjectileBehaviorModule>();

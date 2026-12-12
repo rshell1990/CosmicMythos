@@ -68,6 +68,26 @@ namespace CosmicMythos
                 {
                     volatileCore.Detonate();
                 }
+
+                if (hit.TryGetComponent(out ShopDonationBox2D vault))
+                {
+                    vault.BombWithdraw();
+                }
+
+                if (hit.TryGetComponent(out ShopkeeperEffigy2D effigy))
+                {
+                    effigy.Shatter();
+                }
+
+                if (hit.TryGetComponent(out CosmicSlotMachine2D slotMachine))
+                {
+                    slotMachine.BombDestroy();
+                }
+
+                if (hit.TryGetComponent(out PrayerStatueBoss2D prayerStatue))
+                {
+                    prayerStatue.AwakenFromBomb();
+                }
             }
 
             Destroy(gameObject);

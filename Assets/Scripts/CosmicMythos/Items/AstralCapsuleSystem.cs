@@ -10,7 +10,9 @@ namespace CosmicMythos
         MoveSpeedUp,
         FullLife,
         SoulKindling,
-        VoidTelepill
+        VoidTelepill,
+        FortuneUp,
+        VoidKindling
     }
 
     /// <summary>
@@ -22,7 +24,7 @@ namespace CosmicMythos
     {
         public static AstralCapsuleSystem Instance { get; private set; }
 
-        public const int CapsuleColorCount = 6;
+        public const int CapsuleColorCount = 8;
 
         private static readonly string[] ColorNames =
         {
@@ -31,7 +33,9 @@ namespace CosmicMythos
             "Crimson-Ash",
             "Emerald-Mist",
             "Amber-Obsidian",
-            "Indigo-Pearl"
+            "Indigo-Pearl",
+            "Obsidian-Rose",
+            "Solar-Ivory"
         };
 
         private static readonly Color[] ColorSwatches =
@@ -41,7 +45,9 @@ namespace CosmicMythos
             new Color(1f, 0.42f, 0.45f, 1f),
             new Color(0.45f, 0.96f, 0.68f, 1f),
             new Color(1f, 0.78f, 0.32f, 1f),
-            new Color(0.55f, 0.68f, 1f, 1f)
+            new Color(0.55f, 0.68f, 1f, 1f),
+            new Color(0.75f, 0.28f, 0.58f, 1f),
+            new Color(1f, 0.95f, 0.65f, 1f)
         };
 
         private readonly AstralCapsuleEffect[] _mappedEffects = new AstralCapsuleEffect[CapsuleColorCount];
@@ -74,7 +80,9 @@ namespace CosmicMythos
                 AstralCapsuleEffect.MoveSpeedUp,
                 AstralCapsuleEffect.FullLife,
                 AstralCapsuleEffect.SoulKindling,
-                AstralCapsuleEffect.VoidTelepill
+                AstralCapsuleEffect.VoidTelepill,
+                AstralCapsuleEffect.FortuneUp,
+                AstralCapsuleEffect.VoidKindling
             };
 
             for (int i = 0; i < CapsuleColorCount; i++)
@@ -95,8 +103,12 @@ namespace CosmicMythos
         public string GetDisplayName(int colorIndex)
         {
             int idx = Mathf.Clamp(colorIndex, 0, CapsuleColorCount - 1);
-            return _identified[idx]
-                ? $"{GetEffectTitle(_mappedEffects[idx])} Capsule"
+            bool phd = SiblingInventory.HasPositiveCapsules;
+            AstralCapsuleEffect resolved = phd && _mappedEffects[idx] == AstralCapsuleEffect.VoidTelepill
+                ? AstralCapsuleEffect.PowerUp
+                : _mappedEffects[idx];
+            return (_identified[idx] || phd)
+                ? $"{GetEffectTitle(resolved)} Capsule"
                 : $"??? Capsule ({ColorNames[idx]})";
         }
 
@@ -113,6 +125,10 @@ namespace CosmicMythos
 
             _identified[idx] = true;
             AstralCapsuleEffect effect = _mappedEffects[idx];
+            if (SiblingInventory.HasPositiveCapsules && effect == AstralCapsuleEffect.VoidTelepill)
+            {
+                effect = AstralCapsuleEffect.PowerUp;
+            }
 
             SiblingStats stats = player.GetComponent<SiblingStats>();
             CosmicHealth health = player.GetComponent<CosmicHealth>();
@@ -168,6 +184,21 @@ namespace CosmicMythos
                 case AstralCapsuleEffect.VoidTelepill:
                     TeleportToRandomFloorRoom(player, rb);
                     break;
+
+                case AstralCapsuleEffect.FortuneUp:
+                    if (stats != null)
+                    {
+                        stats.capsuleFortuneBonus += 1.5f;
+                        stats.RecalculateStats();
+                    }
+                    break;
+
+                case AstralCapsuleEffect.VoidKindling:
+                    if (health != null)
+                    {
+                        health.AddVoidAsh(25f);
+                    }
+                    break;
             }
 
             CosmicAudioManager.Instance?.PlaySoulFire();
@@ -199,6 +230,8 @@ namespace CosmicMythos
                 case AstralCapsuleEffect.FullLife: return "Mother's Pulse";
                 case AstralCapsuleEffect.SoulKindling: return "Soul Kindling";
                 case AstralCapsuleEffect.VoidTelepill: return "Void Warp";
+                case AstralCapsuleEffect.FortuneUp: return "Fortune Up";
+                case AstralCapsuleEffect.VoidKindling: return "Void Kindling";
                 default: return effect.ToString();
             }
         }
@@ -213,6 +246,8 @@ namespace CosmicMythos
                 case AstralCapsuleEffect.FullLife: return "Full Life restored (or +15 Soul Fire at full Life).";
                 case AstralCapsuleEffect.SoulKindling: return "Grants +25 Soul Fire shield health.";
                 case AstralCapsuleEffect.VoidTelepill: return "Warped to a random chamber on this floor!";
+                case AstralCapsuleEffect.FortuneUp: return "+1.5 Fortune (Luck) for this run.";
+                case AstralCapsuleEffect.VoidKindling: return "Grants +25 Void Ash (explosive dark shield).";
                 default: return string.Empty;
             }
         }

@@ -23,16 +23,17 @@ namespace CosmicMythos
             if (!other.CompareTag("Player")) return;
             if (!other.TryGetComponent(out RunCurrencyWallet wallet)) return;
 
+            bool doubled = SiblingInventory.HasDoublePickupYield;
             switch (kind)
             {
                 case CurrencyKind.CosmicDust:
-                    wallet.AddDust(amount);
+                    wallet.AddDust(doubled ? amount + Mathf.Max(1, amount / 2) : amount);
                     break;
                 case CurrencyKind.AstralKey:
-                    wallet.AddKeys(amount);
+                    wallet.AddKeys(doubled ? amount + 1 : amount);
                     break;
                 case CurrencyKind.ShatterSpark:
-                    wallet.AddShatterSparks(amount);
+                    wallet.AddShatterSparks(doubled ? amount + 1 : amount);
                     break;
             }
 

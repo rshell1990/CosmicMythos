@@ -25,15 +25,28 @@ namespace CosmicMythos
         public bool ignoresObstacles = false;
         public GameObject starNodePrefab;
         public GameObject projectilePrefab;
+        [HideInInspector] public Transform ownerTransform;
 
         private Vector2 _direction;
         private Vector2 _inheritedVelocity;
         private float _timer;
+        private float _auraTimer;
         private bool _hasExpired;
         private readonly List<ProjectileBehaviorModule> _modules = new List<ProjectileBehaviorModule>();
         private readonly HashSet<Collider2D> _hitEnemies = new HashSet<Collider2D>();
 
         public Vector2 Direction => _direction;
+        public float ElapsedRatio => lifetime > 0f ? Mathf.Clamp01(_timer / lifetime) : 0f;
+
+        public void ResetHitHistory() => _hitEnemies.Clear();
+
+        public bool ConsumeAuraTick(float interval)
+        {
+            _auraTimer += Time.deltaTime;
+            if (_auraTimer < interval) return false;
+            _auraTimer = 0f;
+            return true;
+        }
 
         public void SetDirection(Vector2 newDir)
         {
@@ -55,6 +68,7 @@ namespace CosmicMythos
             splitGeneration = generation;
             leaveStarOnExpire = spawnStars;
             _timer = 0f;
+            _auraTimer = 0f;
             _hasExpired = false;
             _hitEnemies.Clear();
 
@@ -67,8 +81,9 @@ namespace CosmicMythos
                 }
             }
 
-            // Scale down slightly with each split (2, 4, 8, 16, 32)
-            float scale = Mathf.Pow(0.84f, splitGeneration);
+            // Scale down across splits (2..32) while visibly growing with higher Power
+            float powerSizeMult = Mathf.Clamp(0.84f + (damage / 48f) * 0.42f, 0.78f, 1.85f);
+            float scale = Mathf.Pow(0.84f, splitGeneration) * powerSizeMult;
             transform.localScale = Vector3.one * scale;
 
             float angleDeg = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
@@ -120,6 +135,12 @@ namespace CosmicMythos
                 for (int i = 0; i < _modules.Count; i++)
                 {
                     _modules[i].OnProjectileHit(this, other);
+                }
+
+                if (SiblingInventory.ShowAllEnemyHealthBars && Random.value <= 0.15f)
+                {
+                    if (Random.value > 0.5f) CosmicStatusEffects2D.ApplyBurn(other.gameObject, Mathf.Max(2f, damage * 0.25f), 2.5f);
+                    else CosmicStatusEffects2D.ApplyChill(other.gameObject, 0.7f, 2.2f);
                 }
 
                 TrySplit();
@@ -183,6 +204,7 @@ namespace CosmicMythos
                     proj.lifetime = lifetime * 0.7f;
                     proj.projectilePrefab = prefabToSpawn;
                     proj.starNodePrefab = starNodePrefab;
+                    proj.ownerTransform = ownerTransform;
                     proj.Initialize(splitDir, splitGeneration + 1, leaveStarOnExpire, _modules);
                 }
             }

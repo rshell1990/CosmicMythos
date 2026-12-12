@@ -81,7 +81,10 @@ namespace CosmicMythos
                 CosmicCamera2D.Instance.Shake(0.3f, 0.25f);
             }
 
-            if (godAspect == GodAspect.Death || godAspect == GodAspect.Dreams)
+            CosmicVFXSpawner.Instance?.SpawnExplosionBurst(transform.position);
+            FireRing(12, 15f, projectileSpeed);
+
+            if (summonMinionPrefab != null)
             {
                 SpawnMinionNearSelf();
             }
@@ -133,8 +136,9 @@ namespace CosmicMythos
         {
             if (summonMinionPrefab == null) return;
             Vector2 offset = Random.insideUnitCircle.normalized * 1.2f;
-            GameObject minion = Instantiate(summonMinionPrefab, (Vector2)transform.position + offset, Quaternion.identity);
             IslandCombatController2D room = GetComponentInParent<IslandCombatController2D>();
+            Transform parent = room != null ? room.transform : transform.parent;
+            GameObject minion = Instantiate(summonMinionPrefab, (Vector2)transform.position + offset, Quaternion.identity, parent);
             if (room != null) room.RegisterSpawnedEnemy(minion);
         }
 
@@ -170,10 +174,14 @@ namespace CosmicMythos
 
         private void SpawnShot(Vector2 dir, float speed)
         {
-            GameObject proj = Instantiate(enemyProjectilePrefab, transform.position, Quaternion.identity);
+            GameObject proj = Instantiate(enemyProjectilePrefab, transform.position, Quaternion.identity, transform.parent);
             if (proj.TryGetComponent(out EnemyProjectile2D ep))
             {
                 ep.Initialize(dir, speed, projectileDamage);
+                if (_phase2Triggered && (godAspect == GodAspect.Fate || godAspect == GodAspect.Dreams))
+                {
+                    ep.EnableHoming(55f);
+                }
             }
         }
 

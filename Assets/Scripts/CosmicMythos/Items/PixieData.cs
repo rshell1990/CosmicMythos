@@ -17,6 +17,7 @@ namespace CosmicMythos
         public float cadenceBonus = 0f;
         public float moveSpeedBonus = 0f;
         public float reachBonus = 0f;
+        public float fortuneBonus = 0f;
 
         [Header("Rule-Bending Quirk")]
         public bool refundChargeOnRoomClear = false;
