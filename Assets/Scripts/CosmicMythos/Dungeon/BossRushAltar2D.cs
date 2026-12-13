@@ -99,9 +99,10 @@ namespace CosmicMythos
                     if (prefab == null) continue;
 
                     GameObject enemy = Instantiate(prefab, spawnPos, Quaternion.identity, roomParent);
-                    if (CosmicRunManager.Instance != null && CosmicRunManager.Instance.victoryLapCount > 0 && enemy.TryGetComponent(out CosmicHealth eHp))
+                    float hpScale = CosmicRunManager.GetScaledStandardEnemyHealthMultiplier();
+                    if (hpScale > 1.01f && enemy.TryGetComponent(out CosmicHealth eHp))
                     {
-                        eHp.maxHealth *= CosmicRunManager.Instance.EnemyHealthLoopMultiplier;
+                        eHp.maxHealth *= hpScale;
                         eHp.currentHealth = eHp.maxHealth;
                     }
                     _activeWaveEnemies.Add(enemy);

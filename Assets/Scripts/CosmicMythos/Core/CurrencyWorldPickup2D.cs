@@ -8,7 +8,7 @@ namespace CosmicMythos
     [RequireComponent(typeof(Collider2D))]
     public class CurrencyWorldPickup2D : MonoBehaviour
     {
-        public enum CurrencyKind { CosmicDust, AstralKey, ShatterSpark }
+        public enum CurrencyKind { CosmicDust, AstralKey, ShatterSpark, GoldenKey, GoldenSpark }
 
         public CurrencyKind kind = CurrencyKind.CosmicDust;
         public int amount = 3;
@@ -34,6 +34,14 @@ namespace CosmicMythos
                     break;
                 case CurrencyKind.ShatterSpark:
                     wallet.AddShatterSparks(doubled ? amount + 1 : amount);
+                    break;
+                case CurrencyKind.GoldenKey:
+                    wallet.GrantGoldenKey();
+                    CosmicModalUIController.Instance?.ShowPickupBanner("GOLDEN ASTRAL KEY", "All Keys are unlimited for this floor!");
+                    break;
+                case CurrencyKind.GoldenSpark:
+                    wallet.GrantGoldenSpark();
+                    CosmicModalUIController.Instance?.ShowPickupBanner("GOLDEN SHATTER SPARK", "All Bombs [G] are unlimited for this floor!");
                     break;
             }
 

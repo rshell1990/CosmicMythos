@@ -17,6 +17,7 @@ namespace CosmicMythos
             public GameObject combatBarrier;
             public SecretWallBarrier2D secretWall;
             public KeyLockedDoor2D keyLockDoor;
+            public GameObject curseThornDoor;
             [HideInInspector] public bool hasOpenConnection;
         }
 
@@ -31,7 +32,8 @@ namespace CosmicMythos
             bool isSecretNeighbor,
             bool requiresAstralKey,
             GameObject hiddenSecretBridge = null,
-            Vector2Int secretGridPos = default)
+            Vector2Int secretGridPos = default,
+            bool isCurseDoor = false)
         {
             CardinalEdge edge = GetEdge(dir);
             if (edge == null) return;
@@ -44,6 +46,7 @@ namespace CosmicMythos
                 if (edge.combatBarrier != null) edge.combatBarrier.SetActive(false);
                 if (edge.secretWall != null) edge.secretWall.gameObject.SetActive(false);
                 if (edge.keyLockDoor != null) edge.keyLockDoor.gameObject.SetActive(false);
+                if (edge.curseThornDoor != null) edge.curseThornDoor.SetActive(false);
                 return;
             }
 
@@ -52,6 +55,7 @@ namespace CosmicMythos
                 if (edge.solidWall != null) edge.solidWall.SetActive(edge.secretWall == null);
                 if (edge.combatBarrier != null) edge.combatBarrier.SetActive(false);
                 if (edge.keyLockDoor != null) edge.keyLockDoor.gameObject.SetActive(false);
+                if (edge.curseThornDoor != null) edge.curseThornDoor.SetActive(false);
                 if (edge.secretWall != null)
                 {
                     edge.secretWall.gameObject.SetActive(true);
@@ -68,6 +72,11 @@ namespace CosmicMythos
             if (edge.keyLockDoor != null)
             {
                 edge.keyLockDoor.gameObject.SetActive(requiresAstralKey);
+            }
+
+            if (edge.curseThornDoor != null)
+            {
+                edge.curseThornDoor.SetActive(isCurseDoor);
             }
         }
 

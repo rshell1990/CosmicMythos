@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d0348775b9d5fe49ae01732cba15517, type: 3}
+  m_Name: ActiveRelic_AstralAegis
+  m_EditorClassIdentifier: 
+  relicName: Veil of the First Night
+  description: Grants 5.5s invulnerability and a blazing contact aura.
+  icon: {fileID: -934797700747840018, guid: 84c6bd60d816b884d833a04aacc0a126, type: 3}
+  worldPickupPrefab: {fileID: 8875214475684798784, guid: 60e3cc452000a3b4e91d671af3c7733a,
+    type: 3}
+  chargeMode: 0
+  maxChargeRequirement: 3
+  effectType: 10
+  effectPower: 18
+  effectRadius: 5.5
+  effectVFXPrefab: {fileID: 0}
+  summonPrefab: {fileID: 0}
+  d20PickupPool: []

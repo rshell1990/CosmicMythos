@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 572eef9afc8930c47a2b413143132168, type: 3}
+  m_Name: Hymn_PillarSurge
+  m_EditorClassIdentifier: 
+  hymnName: Pillar Surge
+  description: Cosmic shockwave nova around you; Life & Elements devotion.
+  cardArt: {fileID: -1435113850905831147, guid: aae7eeb5210bdd848b8797137669c58d,
+    type: 3}
+  upgradedVersion: {fileID: 11400000, guid: 1064f00f920e4754a84332ff622da166, type: 2}
+  devotionGrants:
+  - god: 1
+    amount: 1
+  - god: 3
+    amount: 1
+  powerMultiplier: 2.2
+  baseRecastDelay: 0.5
+  velocityMultiplier: 1
+  reachMultiplier: 1
+  baseProjectilesPerCast: 3
+  spreadAngle: 18
+  maxCharges: 2
+  chargeRechargeTime: 2.6
+  castStyle: 2
+  beamTint: {r: 0.55, g: 0.96, b: 0.72, a: 0.92}
+  projectilePrefab: {fileID: 7218857118734316702, guid: 964b5c58465a02b4c8ba5d54a42af47e,
+    type: 3}

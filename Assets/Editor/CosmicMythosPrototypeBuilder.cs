@@ -16,6 +16,7 @@ namespace CosmicMythos.EditorTools
     /// Generates pixel-art sprites, ScriptableObjects, prefabs, and a ready-to-play
     /// 2D roguelike scene (Assets/Scenes/CosmicMythos_2DPrototype.unity) matching the visual design.
     /// </summary>
+    [InitializeOnLoad]
     public static class CosmicMythosPrototypeBuilder
     {
         private const string RootFolder = "Assets/CosmicMythos";
@@ -24,37 +25,113 @@ namespace CosmicMythos.EditorTools
         private const string PrefabFolder = RootFolder + "/Prefabs";
         private const string ScenePath = "Assets/Scenes/CosmicMythos_2DPrototype.unity";
 
+        static CosmicMythosPrototypeBuilder()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode || Application.isBatchMode) return;
+                bool missingOutputs = !File.Exists(ScenePath) || !Directory.Exists(DataFolder) || !Directory.Exists(PrefabFolder);
+                if (missingOutputs)
+                {
+                    BuildPlayablePrototype();
+                }
+            };
+        }
+
         [MenuItem("CosmicMythos/Build Playable 2D Prototype")]
         public static void BuildPlayablePrototype()
         {
             EnsureDirectories();
             EnsureRequiredTags("Enemy", "Environment");
 
-            // 1. Pixel-art sprites
-            Sprite islandSprite = CreatePixelSprite("Island_Obsidian", 128, 96, DrawOctagonIsland);
-            Sprite bridgeSprite = CreatePixelSprite("LightBridge", 32, 32, DrawSilverBridge);
-            Sprite barrierSprite = CreatePixelSprite("PillarBarrier", 16, 48, DrawPillarBarrier);
-            Sprite playerSprite = CreatePixelSprite("Sibling_Cyan", 24, 24, DrawCyanSibling);
-            Sprite pixieSprite = CreatePixelSprite("Pixie_Orb", 12, 12, DrawPixieOrb);
-            Sprite chaserSprite = CreatePixelSprite("Enemy_VoidChaser", 24, 24, (tex, w, h) => DrawVoidConstruct(tex, w, h, false));
-            Sprite casterSprite = CreatePixelSprite("Enemy_OrbitalCaster", 24, 24, (tex, w, h) => DrawVoidConstruct(tex, w, h, true));
-            Sprite bossSprite = CreatePixelSprite("Boss_Solaris", 48, 48, DrawSolarisBoss);
-            Sprite tearSprite = CreatePixelSprite("Proj_WeepingStar", 16, 16, DrawWeepingStarProj);
-            Sprite emberSprite = CreatePixelSprite("Proj_EnemyEmber", 12, 12, DrawEnemyEmber);
-            Sprite starNodeSprite = CreatePixelSprite("StarNode_Sphere", 16, 16, DrawStarNode);
-            Sprite lavaSprite = CreatePixelSprite("LavaFissure", 32, 24, DrawLavaFissure);
-            Sprite rockSprite = CreatePixelSprite("Rock_Breakable", 20, 20, (tex, w, h) => DrawCircle(tex, w / 2, h / 2, 8, new Color(0.28f, 0.25f, 0.36f)));
-            Sprite chestSprite = CreatePixelSprite("Chest_Hymn", 24, 20, DrawGoldChest);
-            Sprite altarSprite = CreatePixelSprite("Altar_Prayer", 28, 28, DrawPrayerAltar);
-            Sprite relicSprite = CreatePixelSprite("Pedestal_Relic", 20, 24, DrawRelicPedestal);
-            Sprite portalSprite = CreatePixelSprite("Portal_Ascension", 28, 36, DrawAscensionPortal);
-            Sprite heartSprite = CreatePixelSprite("Pickup_Heart", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(0.95f, 0.22f, 0.32f)));
-            Sprite dustSprite = CreatePixelSprite("Pickup_Dust", 12, 12, (tex, w, h) => DrawGem(tex, w, h, new Color(0.75f, 0.85f, 1f)));
-            Sprite keySprite = CreatePixelSprite("Pickup_Key", 12, 12, (tex, w, h) => DrawGem(tex, w, h, new Color(1f, 0.82f, 0.2f)));
-            Sprite sparkSprite = CreatePixelSprite("Pickup_Spark", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(1f, 0.45f, 0.15f)));
-            Sprite soulFireSprite = CreatePixelSprite("Pickup_SoulFire", 14, 14, (tex, w, h) => DrawGem(tex, w, h, new Color(0.48f, 0.68f, 1f)));
-            Sprite uiWhiteSprite = CreatePixelSprite("UI_WhitePixel", 8, 8, (tex, w, h) => FillRect(tex, 0, 0, w, h, Color.white));
-            Sprite cardArtFallback = CreatePixelSprite("Card_Fallback", 32, 32, DrawWeepingStarProj);
+            // 1. Pixel-art sprites (16-bit procedural PNG library shared with Rebuild 2D Sprite Assets menu)
+            CosmicPixelArtDrawers.SpriteBundle art = CosmicPixelArtDrawers.BuildAllSprites();
+            Sprite islandSprite = art.island;
+            Sprite bridgeSprite = art.bridge;
+            Sprite barrierSprite = art.barrier;
+            Sprite playerSprite = art.player;
+            Sprite playerLifeSprite = art.playerLife;
+            Sprite playerElementsSprite = art.playerElements;
+            Sprite playerFateSprite = art.playerFate;
+            Sprite playerDreamsSprite = art.playerDreams;
+            Sprite pixieSprite = art.pixie;
+            Sprite chaserSprite = art.chaser;
+            Sprite casterSprite = art.caster;
+            Sprite pulsarSprite = art.pulsar;
+            Sprite bomberSprite = art.bomber;
+            Sprite weaverSprite = art.weaver;
+            Sprite bossSprite = art.bossSolaris;
+            Sprite bossDeathSprite = art.bossDeath;
+            Sprite bossElementsSprite = art.bossElements;
+            Sprite bossFateSprite = art.bossFate;
+            Sprite bossDreamsSprite = art.bossDreams;
+            Sprite tearSprite = art.tear;
+            Sprite emberSprite = art.ember;
+            Sprite starNodeSprite = art.starNode;
+            Sprite lavaSprite = art.lava;
+            Sprite rockSprite = art.rock;
+            Sprite tintedRockSprite = art.tintedRock;
+            Sprite crystalPotSprite = art.crystalPot;
+            Sprite spikesSprite = art.spikes;
+            Sprite volatileCoreSprite = art.volatileCore;
+            Sprite grimaceTurretSprite = art.grimaceTurret;
+            Sprite chestSprite = art.chest;
+            Sprite chestCosmicSprite = art.chestCosmic;
+            Sprite chestCrimsonSprite = art.chestCrimson;
+            Sprite chestSpikedSprite = art.chestSpiked;
+            Sprite altarSprite = art.altar;
+            Sprite diceAltarSprite = art.diceAltar;
+            Sprite slotSprite = art.slotMachine;
+            Sprite bloodBankSprite = art.bloodBank;
+            Sprite fortuneOracleSprite = art.fortuneOracle;
+            Sprite soulBrazierSprite = art.soulBrazier;
+            Sprite effigySprite = art.shopkeeperEffigy;
+            Sprite beggarDustSprite = art.beggarDust;
+            Sprite beggarKeySprite = art.beggarKey;
+            Sprite beggarBloodSprite = art.beggarBlood;
+            Sprite relicSprite = art.relicPedestal;
+            Sprite portalSprite = art.portal;
+            Sprite crawlspaceSprite = art.crawlspace;
+            Sprite heartSprite = art.heart;
+            Sprite dustSprite = art.dust;
+            Sprite keySprite = art.key;
+            Sprite sparkSprite = art.spark;
+            Sprite soulFireSprite = art.soulFire;
+            Sprite voidAshSprite = art.voidAsh;
+            Sprite batterySprite = art.battery;
+            Sprite capsuleSprite = art.capsule;
+            Sprite echoRunestoneSprite = art.echoRunestone;
+            Sprite uiWhiteSprite = art.uiWhite;
+            Sprite uiVignetteSprite = art.uiVignette;
+            Sprite uiCardFrameSprite = art.uiCardFrame;
+            Sprite cardArtFallback = art.cardFallback;
+            Sprite cardSolarArt = art.cardSolar;
+            Sprite cardChoirArt = art.cardChoir;
+            Sprite cardThreadArt = art.cardThread;
+            Sprite cardMirageArt = art.cardMirage;
+            Sprite cardBeamArt = art.cardBeam;
+            Sprite cardNovaArt = art.cardNova;
+            Sprite cardOrbArt = art.cardOrb;
+            Sprite relicCrownSprite = art.relicCrown;
+            Sprite relicBladeFangSprite = art.relicBladeFang;
+            Sprite relicOrbEyeSprite = art.relicOrbEye;
+            Sprite relicPrismSprite = art.relicPrism;
+            Sprite relicRingHaloSprite = art.relicRingHalo;
+            Sprite relicScrollTomeSprite = art.relicScrollTome;
+            Sprite relicMantleCloakSprite = art.relicMantleCloak;
+            Sprite relicPhialFlaskSprite = art.relicPhialFlask;
+            Sprite relicSunCoreSprite = art.relicSunCore;
+            Sprite relicPillarScepterSprite = art.relicPillarScepter;
+            Sprite relicCoinSealSprite = art.relicCoinSeal;
+            Sprite relicSkullMaskSprite = art.relicSkullMask;
+            Sprite blightCloudSprite = art.blightCloud;
+            Sprite sunlitSickleSprite = art.sunlitSickle;
+            Sprite sacrificePadSprite = art.sacrificePad;
+            Sprite godPactAltarSprite = art.godPactAltar;
+            Sprite challengeAltarSprite = art.challengeAltar;
+            Sprite bossRushAltarSprite = art.bossRushAltar;
+            Sprite angelStatueSprite = art.angelStatue;
+            Sprite minibossEchoSprite = art.minibossEcho;
 
             Material beamMat = CreateBeamMaterial();
 
@@ -158,7 +235,7 @@ namespace CosmicMythos.EditorTools
             var weepingUpgraded = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_WeepingStar_Plus.asset");
             weepingUpgraded.hymnName = "Weeping Star+";
             weepingUpgraded.description = "5-shot constellation tear volley.";
-            weepingUpgraded.cardArt = tearSprite;
+            weepingUpgraded.cardArt = cardArtFallback;
             weepingUpgraded.powerMultiplier = 1.85f;
             weepingUpgraded.baseRecastDelay = 0.34f;
             weepingUpgraded.maxCharges = 4;
@@ -170,7 +247,7 @@ namespace CosmicMythos.EditorTools
             var weepingHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_WeepingStar.asset");
             weepingHymn.hymnName = "Weeping Star";
             weepingHymn.description = "Charged spread of weeping tears that weave Star Nodes.";
-            weepingHymn.cardArt = tearSprite;
+            weepingHymn.cardArt = cardArtFallback;
             weepingHymn.upgradedVersion = weepingUpgraded;
             weepingHymn.powerMultiplier = 1.5f;
             weepingHymn.baseRecastDelay = 0.38f;
@@ -183,7 +260,7 @@ namespace CosmicMythos.EditorTools
             var solarHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_SolarLash.asset");
             solarHymn.hymnName = "Solar Lash";
             solarHymn.description = "High-power scorching burst granting Life devotion.";
-            solarHymn.cardArt = emberSprite;
+            solarHymn.cardArt = cardSolarArt;
             solarHymn.powerMultiplier = 1.8f;
             solarHymn.baseRecastDelay = 0.45f;
             solarHymn.maxCharges = 3;
@@ -195,7 +272,7 @@ namespace CosmicMythos.EditorTools
             var choirHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_ElementalChoir.asset");
             choirHymn.hymnName = "Elemental Choir";
             choirHymn.description = "Rapid elemental fan granting Elements devotion.";
-            choirHymn.cardArt = sparkSprite;
+            choirHymn.cardArt = cardChoirArt;
             choirHymn.powerMultiplier = 1.3f;
             choirHymn.baseRecastDelay = 0.32f;
             choirHymn.maxCharges = 4;
@@ -208,7 +285,7 @@ namespace CosmicMythos.EditorTools
             var threadHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_ThreadNeedle.asset");
             threadHymn.hymnName = "Thread Needle";
             threadHymn.description = "High-velocity Fate lance with extended reach.";
-            threadHymn.cardArt = keySprite;
+            threadHymn.cardArt = cardThreadArt;
             threadHymn.powerMultiplier = 2.0f;
             threadHymn.baseRecastDelay = 0.42f;
             threadHymn.velocityMultiplier = 1.45f;
@@ -222,7 +299,7 @@ namespace CosmicMythos.EditorTools
             var mirageHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_MirageBloom.asset");
             mirageHymn.hymnName = "Mirage Bloom";
             mirageHymn.description = "Wide astral bloom granting Dreams devotion.";
-            mirageHymn.cardArt = pixieSprite;
+            mirageHymn.cardArt = cardMirageArt;
             mirageHymn.powerMultiplier = 1.15f;
             mirageHymn.baseRecastDelay = 0.35f;
             mirageHymn.maxCharges = 4;
@@ -234,7 +311,7 @@ namespace CosmicMythos.EditorTools
             var pillarSurgeHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_PillarSurge.asset");
             pillarSurgeHymn.hymnName = "Pillar Surge";
             pillarSurgeHymn.description = "Cosmic shockwave nova around you; Life & Elements devotion.";
-            pillarSurgeHymn.cardArt = sparkSprite;
+            pillarSurgeHymn.cardArt = cardNovaArt;
             pillarSurgeHymn.castStyle = HymnCastStyle.RadialNova;
             pillarSurgeHymn.beamTint = new Color(0.55f, 0.96f, 0.72f, 0.92f);
             pillarSurgeHymn.powerMultiplier = 2.2f;
@@ -252,7 +329,7 @@ namespace CosmicMythos.EditorTools
             var sunbeamHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_SunbeamRequiem.asset");
             sunbeamHymn.hymnName = "Sunbeam Requiem";
             sunbeamHymn.description = "Brimstone Pillar laser piercing enemies; Life & Fate devotion.";
-            sunbeamHymn.cardArt = emberSprite;
+            sunbeamHymn.cardArt = cardBeamArt;
             sunbeamHymn.castStyle = HymnCastStyle.PillarBeam;
             sunbeamHymn.beamTint = new Color(1f, 0.85f, 0.25f, 0.95f);
             sunbeamHymn.powerMultiplier = 2.6f;
@@ -271,7 +348,7 @@ namespace CosmicMythos.EditorTools
             var shatterBombHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_ShatterBomb.asset");
             shatterBombHymn.hymnName = "32nd Shatter Orb";
             shatterBombHymn.description = "Explosive star orb shattering enemies & rock walls; Life & Death devotion.";
-            shatterBombHymn.cardArt = sparkSprite;
+            shatterBombHymn.cardArt = cardOrbArt;
             shatterBombHymn.castStyle = HymnCastStyle.ExplosiveOrb;
             shatterBombHymn.powerMultiplier = 2.4f;
             shatterBombHymn.baseRecastDelay = 0.52f;
@@ -290,7 +367,7 @@ namespace CosmicMythos.EditorTools
             var abyssalRayHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_AbyssalRay.asset");
             abyssalRayHymn.hymnName = "Abyssal Prism Ray";
             abyssalRayHymn.description = "Triple diverging Starlight Pillar rays; Death & Dreams devotion.";
-            abyssalRayHymn.cardArt = tearSprite;
+            abyssalRayHymn.cardArt = cardBeamArt;
             abyssalRayHymn.castStyle = HymnCastStyle.PillarBeam;
             abyssalRayHymn.beamTint = new Color(0.55f, 0.85f, 1f, 0.95f);
             abyssalRayHymn.powerMultiplier = 1.65f;
@@ -309,7 +386,7 @@ namespace CosmicMythos.EditorTools
             var tectonicPulseHymn = CreateOrReplaceAsset<HymnAttackData>(DataFolder + "/Hymn_TectonicPulse.asset");
             tectonicPulseHymn.hymnName = "Tectonic Pulse";
             tectonicPulseHymn.description = "Rapid cosmic shockwave nova around you; Elements & Death devotion.";
-            tectonicPulseHymn.cardArt = sparkSprite;
+            tectonicPulseHymn.cardArt = cardNovaArt;
             tectonicPulseHymn.castStyle = HymnCastStyle.RadialNova;
             tectonicPulseHymn.beamTint = new Color(0.62f, 0.92f, 1f, 0.92f);
             tectonicPulseHymn.powerMultiplier = 1.95f;
@@ -330,11 +407,11 @@ namespace CosmicMythos.EditorTools
                 CreateUpgradedHymn(upgradeableHymns[i]);
             }
 
-            // Relics Pool (6 Isaac-style Relics)
+            // Relics Pool (Isaac-style Relics with dedicated 2D icons)
             var relic32 = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_32ndCutShard.asset");
             relic32.itemName = "32-Piece Shard";
             relic32.loreDescription = "Projectiles split on impact; +3 Power.";
-            relic32.icon = dustSprite;
+            relic32.icon = relicPrismSprite;
             relic32.powerBonus = 3f;
             relic32.splitGenerationBonus = 2;
             relic32.behaviorModules = new List<ProjectileBehaviorModule> { starTearMod };
@@ -349,7 +426,7 @@ namespace CosmicMythos.EditorTools
             var relicSunCore = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_CrackedSunCore.asset");
             relicSunCore.itemName = "Cracked Sun Core";
             relicSunCore.loreDescription = "+5 Power, +0.25 Cadence, and Solar Flare AoE.";
-            relicSunCore.icon = emberSprite;
+            relicSunCore.icon = relicSunCoreSprite;
             relicSunCore.powerBonus = 5f;
             relicSunCore.cadenceBonus = 0.25f;
             relicSunCore.behaviorModules = new List<ProjectileBehaviorModule> { solarFlareMod };
@@ -357,21 +434,21 @@ namespace CosmicMythos.EditorTools
             var relicTwinPrism = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TwinPrism.asset");
             relicTwinPrism.itemName = "Twin Prism";
             relicTwinPrism.loreDescription = "+1 Extra Projectile and +1 Charged Multishot.";
-            relicTwinPrism.icon = tearSprite;
+            relicTwinPrism.icon = relicPrismSprite;
             relicTwinPrism.extraProjectiles = 1;
             relicTwinPrism.chargedMultishotBonus = 1;
 
             var relicLoneliness = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_MothersLoneliness.asset");
             relicLoneliness.itemName = "Mother's Loneliness";
             relicLoneliness.loreDescription = "Cursed: 1.4x Power multiplier & +25 Soul Fire.";
-            relicLoneliness.icon = starNodeSprite;
+            relicLoneliness.icon = relicSkullMaskSprite;
             relicLoneliness.powerMultiplier = 1.4f;
             relicLoneliness.soulFireOnPickup = 25f;
 
             var relicPurse = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralPurse.asset");
             relicPurse.itemName = "Astral Purse";
             relicPurse.loreDescription = "+1 Pixie Slot, +0.2 Agility, and +1 Bonus Charge.";
-            relicPurse.icon = keySprite;
+            relicPurse.icon = relicCoinSealSprite;
             relicPurse.extraPixieSlots = 1;
             relicPurse.agilityBonus = 0.2f;
             relicPurse.bonusCharges = 1;
@@ -379,14 +456,14 @@ namespace CosmicMythos.EditorTools
             var relicSpoon = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralSpoon.asset");
             relicSpoon.itemName = "Astral Spoon";
             relicSpoon.loreDescription = "Homing tears +2 Reach (Spoon Bender).";
-            relicSpoon.icon = pixieSprite;
+            relicSpoon.icon = relicPillarScepterSprite;
             relicSpoon.reachBonus = 2f;
             relicSpoon.behaviorModules = new List<ProjectileBehaviorModule> { homingMod };
 
             var relicElastic = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_ElasticLight.asset");
             relicElastic.itemName = "Elastic Light";
             relicElastic.loreDescription = "Tears pierce 2 enemies and bounce off walls.";
-            relicElastic.icon = tearSprite;
+            relicElastic.icon = relicRingHaloSprite;
             relicElastic.velocityBonus = 3f;
             relicElastic.behaviorModules = new List<ProjectileBehaviorModule> { pierceBounceMod };
 
@@ -407,7 +484,7 @@ namespace CosmicMythos.EditorTools
             var relicMothersHive = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_MothersHive.asset");
             relicMothersHive.itemName = "Mother's Hive";
             relicMothersHive.loreDescription = "Hits conjure homing Cosmic Wisps; +2 Power, +15 Soul Fire.";
-            relicMothersHive.icon = dustSprite;
+            relicMothersHive.icon = relicScrollTomeSprite;
             relicMothersHive.powerBonus = 2f;
             relicMothersHive.soulFireOnPickup = 15f;
             relicMothersHive.behaviorModules = new List<ProjectileBehaviorModule> { wispSwarmMod };
@@ -415,21 +492,21 @@ namespace CosmicMythos.EditorTools
             var relicSpectralVeil = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SpectralVeil.asset");
             relicSpectralVeil.itemName = "Veil of Longing";
             relicSpectralVeil.loreDescription = "Spectral tears glide over rocks & urns; +1.5 Reach.";
-            relicSpectralVeil.icon = pixieSprite;
+            relicSpectralVeil.icon = relicMantleCloakSprite;
             relicSpectralVeil.reachBonus = 1.5f;
             relicSpectralVeil.behaviorModules = new List<ProjectileBehaviorModule> { spectralMod };
 
             var relicMantle = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_VeilOfGrace.asset");
             relicMantle.itemName = "Mantle of the Mother";
             relicMantle.loreDescription = "Blocks the first hit taken in every room; +10 Soul Fire.";
-            relicMantle.icon = soulFireSprite;
+            relicMantle.icon = relicMantleCloakSprite;
             relicMantle.soulFireOnPickup = 10f;
             relicMantle.grantsRoomShieldMantle = true;
 
             var relicBroodCrown = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_BroodCrown.asset");
             relicBroodCrown.itemName = "Chorus of Dust";
             relicBroodCrown.loreDescription = "Familiars, Orbitals & Wisps deal 1.65x damage; spawns 3 Wisps.";
-            relicBroodCrown.icon = pixieSprite;
+            relicBroodCrown.icon = relicCrownSprite;
             relicBroodCrown.powerBonus = 1f;
             relicBroodCrown.grantsFamiliarEmpower = true;
             relicBroodCrown.wispsOnPickup = 3;
@@ -437,14 +514,14 @@ namespace CosmicMythos.EditorTools
             var relicLivingArc = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_LivingArc.asset");
             relicLivingArc.itemName = "Starlight Arc";
             relicLivingArc.loreDescription = "Hits discharge chain-lightning bolts onto nearby foes; +2 Velocity.";
-            relicLivingArc.icon = sparkSprite;
+            relicLivingArc.icon = relicPillarScepterSprite;
             relicLivingArc.velocityBonus = 2f;
             relicLivingArc.behaviorModules = new List<ProjectileBehaviorModule> { chainArcMod };
 
             var relicTinyCosmos = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TinyCosmos.asset");
             relicTinyCosmos.itemName = "Tiny Planet ~";
             relicTinyCosmos.loreDescription = "Tears spiral into an orbital storm around you; +3 Reach, +1 Split.";
-            relicTinyCosmos.icon = starNodeSprite;
+            relicTinyCosmos.icon = relicRingHaloSprite;
             relicTinyCosmos.reachBonus = 3f;
             relicTinyCosmos.splitGenerationBonus = 1;
             relicTinyCosmos.behaviorModules = new List<ProjectileBehaviorModule> { orbitingTearMod };
@@ -452,7 +529,7 @@ namespace CosmicMythos.EditorTools
             var relicBlightCloud = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_BlightCloud.asset");
             relicBlightCloud.itemName = "Void Miasma";
             relicBlightCloud.loreDescription = "Impacts release toxic blight clouds; +1.5 Power, +0.1 Cadence.";
-            relicBlightCloud.icon = dustSprite;
+            relicBlightCloud.icon = relicPhialFlaskSprite;
             relicBlightCloud.powerBonus = 1.5f;
             relicBlightCloud.cadenceBonus = 0.1f;
             relicBlightCloud.behaviorModules = new List<ProjectileBehaviorModule> { blightCloudMod };
@@ -460,14 +537,14 @@ namespace CosmicMythos.EditorTools
             var relicAstralGreed = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralGreed.asset");
             relicAstralGreed.itemName = "Crown of Greed";
             relicAstralGreed.loreDescription = "Hits knock loose Cosmic Dust; +0.15 Cadence.";
-            relicAstralGreed.icon = dustSprite;
+            relicAstralGreed.icon = relicCrownSprite;
             relicAstralGreed.cadenceBonus = 0.15f;
             relicAstralGreed.behaviorModules = new List<ProjectileBehaviorModule> { dustOnHitMod };
 
             var relicAstralLens = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralLens.asset");
             relicAstralLens.itemName = "Eye of Fate";
             relicAstralLens.loreDescription = "Reveals all enemy HP bars & random Burn/Chill hits; +2 Power, +1.5 Reach.";
-            relicAstralLens.icon = keySprite;
+            relicAstralLens.icon = relicOrbEyeSprite;
             relicAstralLens.powerBonus = 2f;
             relicAstralLens.reachBonus = 1.5f;
             relicAstralLens.grantsEnemyHealthBars = true;
@@ -475,7 +552,7 @@ namespace CosmicMythos.EditorTools
             var relicTwinVision = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TwinVision.asset");
             relicTwinVision.itemName = "Twin Vision";
             relicTwinVision.loreDescription = "Boss & Relic rooms offer 2 Choice Pedestals; +10 Soul Fire.";
-            relicTwinVision.icon = relicSprite;
+            relicTwinVision.icon = relicOrbEyeSprite;
             relicTwinVision.soulFireOnPickup = 10f;
             relicTwinVision.grantsBonusChoicePedestal = true;
 
@@ -489,14 +566,14 @@ namespace CosmicMythos.EditorTools
             var relicNineLives = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_NineLives.asset");
             relicNineLives.itemName = "Nine Cuts";
             relicNineLives.loreDescription = "Grants 3 Extra Lives to defy death (revive with 50% Life + 15 Soul Fire); +10 Soul Fire.";
-            relicNineLives.icon = relicSprite;
+            relicNineLives.icon = relicSkullMaskSprite;
             relicNineLives.extraLives = 3;
             relicNineLives.soulFireOnPickup = 10f;
 
             var relicShatterFang = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_ShatterFang.asset");
             relicShatterFang.itemName = "Shatter Fang";
             relicShatterFang.loreDescription = "Chance (scales with Fortune) to fire 2.8x Crit Fangs; +2 Power, +1 Fortune.";
-            relicShatterFang.icon = relicSprite;
+            relicShatterFang.icon = relicBladeFangSprite;
             relicShatterFang.powerBonus = 2f;
             relicShatterFang.fortuneBonus = 1f;
             relicShatterFang.behaviorModules = new List<ProjectileBehaviorModule> { critToothMod };
@@ -504,7 +581,7 @@ namespace CosmicMythos.EditorTools
             var relicVoidVessel = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_VoidVessel.asset");
             relicVoidVessel.itemName = "Void Vessel";
             relicVoidVessel.loreDescription = "Grants 50 Void Ash (shatters into room novas), 1.15x Power, +1 Fortune.";
-            relicVoidVessel.icon = soulFireSprite;
+            relicVoidVessel.icon = voidAshSprite;
             relicVoidVessel.voidAshOnPickup = 50f;
             relicVoidVessel.powerMultiplier = 1.15f;
             relicVoidVessel.fortuneBonus = 1f;
@@ -512,7 +589,7 @@ namespace CosmicMythos.EditorTools
             var relicOmniscience = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_MothersOmniscience.asset");
             relicOmniscience.itemName = "Mother's Omniscience";
             relicOmniscience.loreDescription = "Reveals every room on every floor (including Secret Rooms); +25 Soul Fire, +1 Fortune.";
-            relicOmniscience.icon = relicSprite;
+            relicOmniscience.icon = relicOrbEyeSprite;
             relicOmniscience.grantsFullMapReveal = true;
             relicOmniscience.soulFireOnPickup = 25f;
             relicOmniscience.fortuneBonus = 1f;
@@ -520,14 +597,14 @@ namespace CosmicMythos.EditorTools
             var relicSingularity = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SingularityCore.asset");
             relicSingularity.itemName = "Singularity Core";
             relicSingularity.loreDescription = "Tears spawn oversized with 2.1x Power close-up, shrinking over Reach.";
-            relicSingularity.icon = emberSprite;
+            relicSingularity.icon = relicSunCoreSprite;
             relicSingularity.powerBonus = 2f;
             relicSingularity.behaviorModules = new List<ProjectileBehaviorModule> { proptosisMod };
 
             var relicLunarReflection = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_LunarReflection.asset");
             relicLunarReflection.itemName = "Lunar Reflection";
             relicLunarReflection.loreDescription = "Tears whip back like boomerangs to strike twice; +2.5 Reach, +0.15 Cadence.";
-            relicLunarReflection.icon = tearSprite;
+            relicLunarReflection.icon = relicRingHaloSprite;
             relicLunarReflection.reachBonus = 2.5f;
             relicLunarReflection.cadenceBonus = 0.15f;
             relicLunarReflection.behaviorModules = new List<ProjectileBehaviorModule> { boomerangMod };
@@ -535,35 +612,35 @@ namespace CosmicMythos.EditorTools
             var relicUnbrokenCrown = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_UnbrokenCrown.asset");
             relicUnbrokenCrown.itemName = "Crown of the Unbroken";
             relicUnbrokenCrown.loreDescription = "Grants 1.65x Power while Base Life is full; +25 Soul Fire.";
-            relicUnbrokenCrown.icon = relicSprite;
+            relicUnbrokenCrown.icon = relicCrownSprite;
             relicUnbrokenCrown.grantsFullLifeDamageBonus = true;
             relicUnbrokenCrown.soulFireOnPickup = 25f;
 
             var relicMerchantsSeal = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_MerchantsSeal.asset");
             relicMerchantsSeal.itemName = "Merchant's Seal";
             relicMerchantsSeal.loreDescription = "Cuts all Shop Dust prices by 50%; +1 Fortune.";
-            relicMerchantsSeal.icon = dustSprite;
+            relicMerchantsSeal.icon = relicCoinSealSprite;
             relicMerchantsSeal.grantsShopDiscount = true;
             relicMerchantsSeal.fortuneBonus = 1f;
 
             var relicCapacitor = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralCapacitor.asset");
             relicCapacitor.itemName = "Astral Capacitor";
             relicCapacitor.loreDescription = "Doubles Active Relic charge capacity (2x Overcharge); +1 Hymn Charge.";
-            relicCapacitor.icon = keySprite;
+            relicCapacitor.icon = batterySprite;
             relicCapacitor.grantsDoubleActiveCharge = true;
             relicCapacitor.bonusCharges = 1;
 
             var relicScapular = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_VesselsScapular.asset");
             relicScapular.itemName = "Vessel's Scapular";
             relicScapular.loreDescription = "Once per room, dropping to <=25 Life grants +25 Soul Fire; +15 Soul Fire.";
-            relicScapular.icon = soulFireSprite;
+            relicScapular.icon = relicMantleCloakSprite;
             relicScapular.grantsLowHealthSoulShield = true;
             relicScapular.soulFireOnPickup = 15f;
 
             var relicDreadVisage = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_DreadVisage.asset");
             relicDreadVisage.itemName = "Dread Visage";
             relicDreadVisage.loreDescription = "Chance (scales with Fortune) to inflict Fear on enemies; +1.5 Power, +1 Fortune.";
-            relicDreadVisage.icon = relicSprite;
+            relicDreadVisage.icon = relicSkullMaskSprite;
             relicDreadVisage.powerBonus = 1.5f;
             relicDreadVisage.fortuneBonus = 1f;
             relicDreadVisage.behaviorModules = new List<ProjectileBehaviorModule> { fearTearMod };
@@ -571,7 +648,7 @@ namespace CosmicMythos.EditorTools
             var relicSerpentsTear = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SerpentsTear.asset");
             relicSerpentsTear.itemName = "Serpent's Tear";
             relicSerpentsTear.loreDescription = "Tears inflict Burn DoT & Chill slow on hit; +2 Power, +0.15 Cadence.";
-            relicSerpentsTear.icon = tearSprite;
+            relicSerpentsTear.icon = relicPhialFlaskSprite;
             relicSerpentsTear.powerBonus = 2f;
             relicSerpentsTear.cadenceBonus = 0.15f;
             relicSerpentsTear.behaviorModules = new List<ProjectileBehaviorModule> { venomTearMod };
@@ -579,7 +656,7 @@ namespace CosmicMythos.EditorTools
             var relicFirstSunsEye = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_FirstSunsEye.asset");
             relicFirstSunsEye.itemName = "First Sun's Eye";
             relicFirstSunsEye.loreDescription = "Crushing solar tears: 2.0x Power +4 Flat Power, slower Cadence (-0.3).";
-            relicFirstSunsEye.icon = emberSprite;
+            relicFirstSunsEye.icon = relicOrbEyeSprite;
             relicFirstSunsEye.powerMultiplier = 2.0f;
             relicFirstSunsEye.powerBonus = 4f;
             relicFirstSunsEye.cadenceBonus = -0.3f;
@@ -587,7 +664,7 @@ namespace CosmicMythos.EditorTools
             var relicStarlightDraught = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_StarlightDraught.asset");
             relicStarlightDraught.itemName = "Starlight Draught";
             relicStarlightDraught.loreDescription = "Rapid-fire cosmos: +2.2 Cadence & +4 Velocity, 0.42x Power.";
-            relicStarlightDraught.icon = tearSprite;
+            relicStarlightDraught.icon = relicPhialFlaskSprite;
             relicStarlightDraught.powerMultiplier = 0.42f;
             relicStarlightDraught.cadenceBonus = 2.2f;
             relicStarlightDraught.velocityBonus = 4f;
@@ -595,14 +672,14 @@ namespace CosmicMythos.EditorTools
             var relicTriplePillar = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TriplePillar.asset");
             relicTriplePillar.itemName = "Third Pillar Gaze";
             relicTriplePillar.loreDescription = "+2 Extra Projectiles (Triple Shot), slightly slower Cadence (-0.15).";
-            relicTriplePillar.icon = relicSprite;
+            relicTriplePillar.icon = relicPrismSprite;
             relicTriplePillar.extraProjectiles = 2;
             relicTriplePillar.cadenceBonus = -0.15f;
 
             var relicSunlitSickle = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SunlitSickle.asset");
             relicSunlitSickle.itemName = "Sunlit Sickle";
             relicSunlitSickle.loreDescription = "Fast orbital blade dealing 18 contact damage; +2 Power.";
-            relicSunlitSickle.icon = sparkSprite;
+            relicSunlitSickle.icon = relicBladeFangSprite;
             relicSunlitSickle.powerBonus = 2f;
             relicSunlitSickle.grantsOrbitalFamiliar = true;
 
@@ -617,7 +694,7 @@ namespace CosmicMythos.EditorTools
             var relicPillarMarrow = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_PillarMarrow.asset");
             relicPillarMarrow.itemName = "Pillar Marrow";
             relicPillarMarrow.loreDescription = "+20 Max Base Life, +3.0 Power, and +0.15 Cadence.";
-            relicPillarMarrow.icon = heartSprite;
+            relicPillarMarrow.icon = relicBladeFangSprite;
             relicPillarMarrow.maxHealthBonus = 20f;
             relicPillarMarrow.powerBonus = 3f;
             relicPillarMarrow.cadenceBonus = 0.15f;
@@ -625,7 +702,7 @@ namespace CosmicMythos.EditorTools
             var relicAstralPhial = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AstralPhial.asset");
             relicAstralPhial.itemName = "Astral Phial";
             relicAstralPhial.loreDescription = "+20 Max Base Life, +20 Soul Fire, and +0.25 Cadence.";
-            relicAstralPhial.icon = soulFireSprite;
+            relicAstralPhial.icon = relicPhialFlaskSprite;
             relicAstralPhial.maxHealthBonus = 20f;
             relicAstralPhial.soulFireOnPickup = 20f;
             relicAstralPhial.cadenceBonus = 0.25f;
@@ -633,7 +710,7 @@ namespace CosmicMythos.EditorTools
             var relicPentagramGrief = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_PentagramOfGrief.asset");
             relicPentagramGrief.itemName = "Pentagram of Grief";
             relicPentagramGrief.loreDescription = "+5.5 Power, 1.18x Power Multiplier, and +25 Void Ash.";
-            relicPentagramGrief.icon = emberSprite;
+            relicPentagramGrief.icon = relicSkullMaskSprite;
             relicPentagramGrief.powerBonus = 5.5f;
             relicPentagramGrief.powerMultiplier = 1.18f;
             relicPentagramGrief.voidAshOnPickup = 25f;
@@ -641,7 +718,7 @@ namespace CosmicMythos.EditorTools
             var relicAttractor = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_StrangeAttractor.asset");
             relicAttractor.itemName = "Attractor Lens";
             relicAttractor.loreDescription = "Tears magnetically pull enemies & drops toward them; +2 Power, +2 Reach.";
-            relicAttractor.icon = tearSprite;
+            relicAttractor.icon = relicRingHaloSprite;
             relicAttractor.powerBonus = 2f;
             relicAttractor.reachBonus = 2f;
             relicAttractor.behaviorModules = new List<ProjectileBehaviorModule> { magnetPullMod };
@@ -649,21 +726,21 @@ namespace CosmicMythos.EditorTools
             var relicShatteredBundle = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_ShatteredBundle.asset");
             relicShatteredBundle.itemName = "Shattered Bundle";
             relicShatteredBundle.loreDescription = "Gain bonus Dust, +1 Astral Key & +1 Shatter Spark on pickups; +1 Fortune.";
-            relicShatteredBundle.icon = dustSprite;
+            relicShatteredBundle.icon = relicCoinSealSprite;
             relicShatteredBundle.grantsDoublePickupYield = true;
             relicShatteredBundle.fortuneBonus = 1f;
 
             var relicAlchemistsHalo = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_AlchemistsHalo.asset");
             relicAlchemistsHalo.itemName = "Alchemist's Halo";
             relicAlchemistsHalo.loreDescription = "Identifies all Astral Capsules & turns Void Warps into Power Up; +1.5 Fortune.";
-            relicAlchemistsHalo.icon = relicSprite;
+            relicAlchemistsHalo.icon = relicRingHaloSprite;
             relicAlchemistsHalo.grantsPositiveCapsules = true;
             relicAlchemistsHalo.fortuneBonus = 1.5f;
 
             var relicGodheadHalo = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_GodheadHalo.asset");
             relicGodheadHalo.itemName = "Halo of the First Sun";
             relicGodheadHalo.loreDescription = "Tears track enemies & burn everything inside a golden halo; +2.5 Power, +0.15 Cadence.";
-            relicGodheadHalo.icon = emberSprite;
+            relicGodheadHalo.icon = relicSunCoreSprite;
             relicGodheadHalo.powerBonus = 2.5f;
             relicGodheadHalo.cadenceBonus = 0.15f;
             relicGodheadHalo.soulFireOnPickup = 25f;
@@ -672,7 +749,7 @@ namespace CosmicMythos.EditorTools
             var relicFourPillars = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_FourPillarsHorn.asset");
             relicFourPillars.itemName = "Four Pillars Horn";
             relicFourPillars.loreDescription = "Chance (scales with Fortune) to fire 4-way cardinal tears & beams; +1.5 Power, +1 Fortune.";
-            relicFourPillars.icon = sparkSprite;
+            relicFourPillars.icon = relicPillarScepterSprite;
             relicFourPillars.powerBonus = 1.5f;
             relicFourPillars.fortuneBonus = 1f;
             relicFourPillars.behaviorModules = new List<ProjectileBehaviorModule> { crossVolleyMod };
@@ -680,7 +757,7 @@ namespace CosmicMythos.EditorTools
             var relicEndlessLedger = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_EndlessLedger.asset");
             relicEndlessLedger.itemName = "Endless Ledger";
             relicEndlessLedger.loreDescription = "Shop pedestals immediately restock new wares after purchase; +15 Soul Fire, +1 Fortune.";
-            relicEndlessLedger.icon = dustSprite;
+            relicEndlessLedger.icon = relicScrollTomeSprite;
             relicEndlessLedger.grantsShopRestock = true;
             relicEndlessLedger.soulFireOnPickup = 15f;
             relicEndlessLedger.fortuneBonus = 1f;
@@ -688,19 +765,48 @@ namespace CosmicMythos.EditorTools
             var relicDeepCoal = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_LumpOfCoal.asset");
             relicDeepCoal.itemName = "Ember of the Deep Void";
             relicDeepCoal.loreDescription = "Tears grow bigger and deal higher damage the further they fly; +2 Reach.";
-            relicDeepCoal.icon = emberSprite;
+            relicDeepCoal.icon = relicSunCoreSprite;
             relicDeepCoal.reachBonus = 2f;
             relicDeepCoal.behaviorModules = new List<ProjectileBehaviorModule> { coalScalingMod };
 
             var relicSolarJudgment = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_SolarJudgment.asset");
             relicSolarJudgment.itemName = "Solar Judgment";
             relicSolarJudgment.loreDescription = "Chance (scales with Fortune) to call down Holy Light sky-pillars; +2.5 Power, +1 Fortune.";
-            relicSolarJudgment.icon = sparkSprite;
+            relicSolarJudgment.icon = relicPillarScepterSprite;
             relicSolarJudgment.powerBonus = 2.5f;
             relicSolarJudgment.fortuneBonus = 1f;
             relicSolarJudgment.behaviorModules = new List<ProjectileBehaviorModule> { holyLightMod };
 
-            var allRelics = new List<EmotionItemData> { relic32, relicSoulLantern, relicSunCore, relicTwinPrism, relicLoneliness, relicPurse, relicSpoon, relicElastic, relicGuardianStar, relicSisterEmber, relicMothersHive, relicSpectralVeil, relicMantle, relicBroodCrown, relicLivingArc, relicTinyCosmos, relicBlightCloud, relicAstralGreed, relicAstralLens, relicTwinVision, relicBurstTear, relicNineLives, relicShatterFang, relicVoidVessel, relicOmniscience, relicSingularity, relicLunarReflection, relicUnbrokenCrown, relicMerchantsSeal, relicCapacitor, relicScapular, relicDreadVisage, relicSerpentsTear, relicFirstSunsEye, relicStarlightDraught, relicTriplePillar, relicSunlitSickle, relicMothersHeartbeat, relicPillarMarrow, relicAstralPhial, relicPentagramGrief, relicAttractor, relicShatteredBundle, relicAlchemistsHalo, relicGodheadHalo, relicFourPillars, relicEndlessLedger, relicDeepCoal, relicSolarJudgment };
+            var relicCrackedSunCurse = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_CurseCrackedSun.asset");
+            relicCrackedSunCurse.itemName = "Curse of the Cracked Sun";
+            relicCrackedSunCurse.loreDescription = "At <=34% Base Life: +6 Power, 1.25x Power, +1.5 Move Speed; +25 Void Ash.";
+            relicCrackedSunCurse.icon = relicSunCoreSprite;
+            relicCrackedSunCurse.grantsLowHpRage = true;
+            relicCrackedSunCurse.voidAshOnPickup = 25f;
+
+            var relicTreasury = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_TreasuryOfDust.asset");
+            relicTreasury.itemName = "Treasury of Dust";
+            relicTreasury.loreDescription = "Grants +0.25 Power per held Cosmic Dust; +1 Fortune.";
+            relicTreasury.icon = relicCoinSealSprite;
+            relicTreasury.grantsDustPowerScaling = true;
+            relicTreasury.fortuneBonus = 1f;
+
+            var relicCometRam = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_CometRam.asset");
+            relicCometRam.itemName = "Comet Ram";
+            relicCometRam.loreDescription = "Dashing slams enemies for 2.2x Power + knockback; +0.25 Agility, +0.8 Move Speed.";
+            relicCometRam.icon = relicBladeFangSprite;
+            relicCometRam.grantsDashRamming = true;
+            relicCometRam.agilityBonus = 0.25f;
+            relicCometRam.moveSpeedBonus = 0.8f;
+
+            var relicCrustSeeker = CreateOrReplaceAsset<EmotionItemData>(DataFolder + "/Relic_CrustSeeker.asset");
+            relicCrustSeeker.itemName = "Crust Seeker";
+            relicCrustSeeker.loreDescription = "Reveals all Secret Rooms on every floor; grants +3 Shatter Sparks.";
+            relicCrustSeeker.icon = relicScrollTomeSprite;
+            relicCrustSeeker.grantsSecretRoomSense = true;
+            relicCrustSeeker.sparksOnPickup = 3;
+
+            var allRelics = new List<EmotionItemData> { relic32, relicSoulLantern, relicSunCore, relicTwinPrism, relicLoneliness, relicPurse, relicSpoon, relicElastic, relicGuardianStar, relicSisterEmber, relicMothersHive, relicSpectralVeil, relicMantle, relicBroodCrown, relicLivingArc, relicTinyCosmos, relicBlightCloud, relicAstralGreed, relicAstralLens, relicTwinVision, relicBurstTear, relicNineLives, relicShatterFang, relicVoidVessel, relicOmniscience, relicSingularity, relicLunarReflection, relicUnbrokenCrown, relicMerchantsSeal, relicCapacitor, relicScapular, relicDreadVisage, relicSerpentsTear, relicFirstSunsEye, relicStarlightDraught, relicTriplePillar, relicSunlitSickle, relicMothersHeartbeat, relicPillarMarrow, relicAstralPhial, relicPentagramGrief, relicAttractor, relicShatteredBundle, relicAlchemistsHalo, relicGodheadHalo, relicFourPillars, relicEndlessLedger, relicDeepCoal, relicSolarJudgment, relicCrackedSunCurse, relicTreasury, relicCometRam, relicCrustSeeker };
 
             // God Blessings & Devotion Boons
             var blessingFirstTear = CreateOrReplaceAsset<GodBlessingData>(DataFolder + "/Blessing_FirstTear.asset");
@@ -886,11 +992,11 @@ namespace CosmicMythos.EditorTools
 
             var allPixies = new List<PixieData> { pixieLumis, pixieVesper, pixieEmber, pixieSolarHorn, pixieChronos, pixieFatesSpeck, pixieCometTail };
 
-            // Echo Consumables (4)
+            // Echo Consumables
             var echo32 = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_32ndCut.asset");
             echo32.echoName = "Echo of the 32nd Cut";
             echo32.loreEffectText = "Splits every active projectile in the room.";
-            echo32.icon = dustSprite;
+            echo32.icon = echoRunestoneSprite;
             echo32.effectType = EchoEffectType.EchoOfThe32ndCut;
 
             var echoSoulFire = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_SoulFire.asset");
@@ -910,47 +1016,47 @@ namespace CosmicMythos.EditorTools
             var echoReverence = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_Reverence.asset");
             echoReverence.echoName = "Echo of Reverence";
             echoReverence.loreEffectText = "Instantly refills all Hymn charges.";
-            echoReverence.icon = keySprite;
+            echoReverence.icon = batterySprite;
             echoReverence.effectType = EchoEffectType.EchoOfReverence;
 
             var echoPerthro = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_Perthro.asset");
             echoPerthro.echoName = "Echo of the Fracture";
             echoPerthro.loreEffectText = "Rerolls unclaimed Relic and Shop pedestals in the room.";
-            echoPerthro.icon = starNodeSprite;
+            echoPerthro.icon = diceAltarSprite;
             echoPerthro.effectType = EchoEffectType.EchoOfPerthro;
 
             var echoSun = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_TheSun.asset");
             echoSun.echoName = "Echo of the Sun";
             echoSun.loreEffectText = "Restores full Life, reveals every room, and scorches nearby foes.";
-            echoSun.icon = sparkSprite;
+            echoSun.icon = relicSunCoreSprite;
             echoSun.effectType = EchoEffectType.EchoOfTheSun;
             echoSun.numericValue = 55f;
 
             var echoHermit = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_TheHermit.asset");
             echoHermit.echoName = "Echo of the Hermit";
             echoHermit.loreEffectText = "Teleports directly to the Cosmic Shop.";
-            echoHermit.icon = dustSprite;
+            echoHermit.icon = echoRunestoneSprite;
             echoHermit.effectType = EchoEffectType.EchoOfTheHermit;
 
             var echoDoubleDust = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_Abundance.asset");
             echoDoubleDust.echoName = "Echo of Abundance";
             echoDoubleDust.loreEffectText = "Doubles your Cosmic Dust (+10 min) and grants +1 Astral Key.";
-            echoDoubleDust.icon = dustSprite;
+            echoDoubleDust.icon = relicCoinSealSprite;
             echoDoubleDust.effectType = EchoEffectType.EchoOfDoubleDust;
 
             var echoJoker = CreateOrReplaceAsset<EchoConsumableData>(DataFolder + "/Echo_TheJoker.asset");
             echoJoker.echoName = "Echo of the Sanctuary";
             echoJoker.loreEffectText = "Teleports directly to the Prayer Sanctuary.";
-            echoJoker.icon = keySprite;
+            echoJoker.icon = echoRunestoneSprite;
             echoJoker.effectType = EchoEffectType.EchoOfTheJoker;
 
             var allEchoes = new List<EchoConsumableData> { echo32, echoSoulFire, echoFirstTear, echoReverence, echoPerthro, echoSun, echoHermit, echoDoubleDust, echoJoker };
 
-            // Active Relics (3)
+            // Active Relics
             var activePillar = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_5thPillar.asset");
             activePillar.relicName = "The 5th Pillar";
             activePillar.description = "Fires a piercing beam along your aim direction.";
-            activePillar.icon = keySprite;
+            activePillar.icon = relicPillarScepterSprite;
             activePillar.chargeMode = ActiveChargeMode.RoomClears;
             activePillar.maxChargeRequirement = 2f;
             activePillar.effectType = ActiveRelicEffect.The5thPillarBeam;
@@ -959,7 +1065,7 @@ namespace CosmicMythos.EditorTools
             var activeSymphony = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_Symphony.asset");
             activeSymphony.relicName = "Symphony of Destruction";
             activeSymphony.description = "Blasts all enemies in the room with elemental force.";
-            activeSymphony.icon = sparkSprite;
+            activeSymphony.icon = relicSunCoreSprite;
             activeSymphony.chargeMode = ActiveChargeMode.RoomClears;
             activeSymphony.maxChargeRequirement = 3f;
             activeSymphony.effectType = ActiveRelicEffect.SymphonyOfDestruction;
@@ -978,7 +1084,7 @@ namespace CosmicMythos.EditorTools
             var activeCosmicDie = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_CosmicDie.asset");
             activeCosmicDie.relicName = "Die of the Mother";
             activeCosmicDie.description = "Rerolls unclaimed Relic pedestals and Shop wares in the room.";
-            activeCosmicDie.icon = starNodeSprite;
+            activeCosmicDie.icon = diceAltarSprite;
             activeCosmicDie.chargeMode = ActiveChargeMode.RoomClears;
             activeCosmicDie.maxChargeRequirement = 4f;
             activeCosmicDie.effectType = ActiveRelicEffect.EternalDiceReroll;
@@ -986,7 +1092,7 @@ namespace CosmicMythos.EditorTools
             var activeHeraldsBell = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_HeraldsBell.asset");
             activeHeraldsBell.relicName = "Bell of the First Tear";
             activeHeraldsBell.description = "Conjures 3 homing Cosmic Wisps (5 if Empowered).";
-            activeHeraldsBell.icon = tearSprite;
+            activeHeraldsBell.icon = relicRingHaloSprite;
             activeHeraldsBell.chargeMode = ActiveChargeMode.RoomClears;
             activeHeraldsBell.maxChargeRequirement = 2f;
             activeHeraldsBell.effectType = ActiveRelicEffect.SwarmConjure;
@@ -995,7 +1101,7 @@ namespace CosmicMythos.EditorTools
             var activeVoidGrimoire = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_VoidGrimoire.asset");
             activeVoidGrimoire.relicName = "Void Grimoire";
             activeVoidGrimoire.description = "Unleashes a devastating room-wide obsidian burst across all enemies.";
-            activeVoidGrimoire.icon = relicSprite;
+            activeVoidGrimoire.icon = relicScrollTomeSprite;
             activeVoidGrimoire.chargeMode = ActiveChargeMode.RoomClears;
             activeVoidGrimoire.maxChargeRequirement = 4f;
             activeVoidGrimoire.effectType = ActiveRelicEffect.VoidGrimoire;
@@ -1013,7 +1119,7 @@ namespace CosmicMythos.EditorTools
             var activeFractureDie = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_FractureDie.asset");
             activeFractureDie.relicName = "The D20 Shard";
             activeFractureDie.description = "Rerolls loose pickups in the room into random drops and chests.";
-            activeFractureDie.icon = starNodeSprite;
+            activeFractureDie.icon = relicPrismSprite;
             activeFractureDie.chargeMode = ActiveChargeMode.RoomClears;
             activeFractureDie.maxChargeRequirement = 4f;
             activeFractureDie.effectType = ActiveRelicEffect.CosmicD20PickupReroll;
@@ -1021,7 +1127,7 @@ namespace CosmicMythos.EditorTools
             var activeAstralAegis = CreateOrReplaceAsset<ActiveRelicData>(DataFolder + "/ActiveRelic_AstralAegis.asset");
             activeAstralAegis.relicName = "Veil of the First Night";
             activeAstralAegis.description = "Grants 5.5s invulnerability and a blazing contact aura.";
-            activeAstralAegis.icon = relicSprite;
+            activeAstralAegis.icon = relicMantleCloakSprite;
             activeAstralAegis.chargeMode = ActiveChargeMode.RoomClears;
             activeAstralAegis.maxChargeRequirement = 3f;
             activeAstralAegis.effectType = ActiveRelicEffect.AstralAegisShield;
@@ -1031,11 +1137,11 @@ namespace CosmicMythos.EditorTools
             var allActiveRelics = new List<ActiveRelicData> { activePillar, activeSymphony, activeEmbrace, activeCosmicDie, activeHeraldsBell, activeVoidGrimoire, activeSoulConverter, activeFractureDie, activeAstralAegis };
 
             // 5 Playable Sibling Characters
-            var charDeath = CreateSiblingAsset("Sibling_Death", "Death", GodAspect.Death, "The First Tear — weaves starlight constellations.", Color.white, 100f, 25f, 24f, 1f, 16f, 10f, 7.5f, 1f, 0, fallbackHymn, weepingHymn, relic32, pixieLumis, activePillar, echo32);
-            var charLife = CreateSiblingAsset("Sibling_Life", "Life", GodAspect.Life, "Cracking Rage — high power and solar flares.", new Color(1f, 0.72f, 0.52f), 120f, 0f, 30f, 1.05f, 16f, 9.5f, 7.8f, 1.05f, 0, fallbackHymn, solarHymn, relicSunCore, pixieEmber, activeSymphony, echoSoulFire);
-            var charElements = CreateSiblingAsset("Sibling_Elements", "Elements", GodAspect.Elements, "Symphony of Reverence — rapid cadence & extra charges.", new Color(0.62f, 0.95f, 0.72f), 90f, 25f, 22f, 1.25f, 16f, 10.5f, 7.6f, 1f, 1, fallbackHymn, choirHymn, relicSoulLantern, pixieLumis, activeSymphony, echoReverence);
-            var charFate = CreateSiblingAsset("Sibling_Fate", "Fate", GodAspect.Fate, "Golden Thread — piercing velocity & Die of the Mother.", new Color(1f, 0.9f, 0.55f), 80f, 50f, 26f, 1.1f, 21f, 13.5f, 7.8f, 1.1f, 0, fallbackHymn, threadHymn, relicTwinPrism, pixieVesper, activeCosmicDie, echoPerthro);
-            var charDreams = CreateSiblingAsset("Sibling_Dreams", "Dreams", GodAspect.Dreams, "Astral Mirage — fragile vessel with high agility.", new Color(0.85f, 0.65f, 1f), 75f, 50f, 21f, 1.15f, 17f, 11f, 8.4f, 1.35f, 0, fallbackHymn, mirageHymn, relicPurse, pixieVesper, activePillar, echoFirstTear);
+            var charDeath = CreateSiblingAsset("Sibling_Death", "Death", GodAspect.Death, "The First Tear — weaves starlight constellations.", playerSprite, Color.white, 100f, 25f, 24f, 1f, 16f, 10f, 7.5f, 1f, 0, fallbackHymn, weepingHymn, relic32, pixieLumis, activePillar, echo32);
+            var charLife = CreateSiblingAsset("Sibling_Life", "Life", GodAspect.Life, "Cracking Rage — high power and solar flares.", playerLifeSprite, Color.white, 120f, 0f, 30f, 1.05f, 16f, 9.5f, 7.8f, 1.05f, 0, fallbackHymn, solarHymn, relicSunCore, pixieEmber, activeSymphony, echoSoulFire);
+            var charElements = CreateSiblingAsset("Sibling_Elements", "Elements", GodAspect.Elements, "Symphony of Reverence — rapid cadence & extra charges.", playerElementsSprite, Color.white, 90f, 25f, 22f, 1.25f, 16f, 10.5f, 7.6f, 1f, 1, fallbackHymn, choirHymn, relicSoulLantern, pixieLumis, activeSymphony, echoReverence);
+            var charFate = CreateSiblingAsset("Sibling_Fate", "Fate", GodAspect.Fate, "Golden Thread — piercing velocity & Die of the Mother.", playerFateSprite, Color.white, 80f, 50f, 26f, 1.1f, 21f, 13.5f, 7.8f, 1.1f, 0, fallbackHymn, threadHymn, relicTwinPrism, pixieVesper, activeCosmicDie, echoPerthro);
+            var charDreams = CreateSiblingAsset("Sibling_Dreams", "Dreams", GodAspect.Dreams, "Astral Mirage — fragile vessel with high agility.", playerDreamsSprite, Color.white, 75f, 50f, 21f, 1.15f, 17f, 11f, 8.4f, 1.35f, 0, fallbackHymn, mirageHymn, relicPurse, pixieVesper, activePillar, echoFirstTear);
             var allCharacters = new List<SiblingCharacterData> { charDeath, charLife, charElements, charFate, charDreams };
 
             // 3. Build Prefabs
@@ -1049,7 +1155,7 @@ namespace CosmicMythos.EditorTools
             relicGuardianStar.orbitalFamiliarPrefab = orbitalFamiliarPrefab;
             EditorUtility.SetDirty(relicGuardianStar);
 
-            GameObject sunlitSicklePrefab = BuildOrbitalFamiliarPrefab("OrbitalFamiliar_SunlitSickle", sparkSprite, new Color(1f, 0.58f, 0.25f), false, 18f, 275f, 0.25f);
+            GameObject sunlitSicklePrefab = BuildOrbitalFamiliarPrefab("OrbitalFamiliar_SunlitSickle", sunlitSickleSprite, Color.white, false, 18f, 275f, 0.25f);
             relicSunlitSickle.orbitalFamiliarPrefab = sunlitSicklePrefab;
             EditorUtility.SetDirty(relicSunlitSickle);
 
@@ -1061,7 +1167,7 @@ namespace CosmicMythos.EditorTools
             EditorUtility.SetDirty(relicBroodCrown);
             EditorUtility.SetDirty(activeHeraldsBell);
 
-            GameObject blightCloudPrefab = BuildBlightCloudPrefab(lavaSprite);
+            GameObject blightCloudPrefab = BuildBlightCloudPrefab(blightCloudSprite);
             blightCloudMod.blightCloudPrefab = blightCloudPrefab;
             EditorUtility.SetDirty(blightCloudMod);
 
@@ -1112,13 +1218,16 @@ namespace CosmicMythos.EditorTools
             EditorUtility.SetDirty(dustOnHitMod);
             GameObject keyPickupPrefab = BuildCurrencyPickupPrefab("Pickup_Key", keySprite, CurrencyWorldPickup2D.CurrencyKind.AstralKey, 1);
             GameObject sparkPickupPrefab = BuildCurrencyPickupPrefab("Pickup_Spark", sparkSprite, CurrencyWorldPickup2D.CurrencyKind.ShatterSpark, 1);
+            GameObject goldenKeyPickupPrefab = BuildCurrencyPickupPrefab("Pickup_GoldenKey", keySprite, CurrencyWorldPickup2D.CurrencyKind.GoldenKey, 1, new Color(1f, 0.88f, 0.22f, 1f));
+            GameObject goldenSparkPickupPrefab = BuildCurrencyPickupPrefab("Pickup_GoldenSpark", sparkSprite, CurrencyWorldPickup2D.CurrencyKind.GoldenSpark, 1, new Color(1f, 0.85f, 0.25f, 1f));
             GameObject heartPickupPrefab = BuildHealthPickupPrefab("Pickup_Heart", heartSprite, 20f);
             GameObject soulFirePickupPrefab = BuildSoulFirePickupPrefab("Pickup_SoulFire", soulFireSprite, 25f);
-            GameObject voidAshPickupPrefab = BuildVoidAshPickupPrefab("Pickup_VoidAsh", soulFireSprite, 25f);
-            GameObject echoWorldPrefab = BuildEchoPickupPrefab("Pickup_EchoWorld", dustSprite, echo32);
-            GameObject capsuleWorldPrefab = BuildCapsulePickupPrefab("Pickup_CapsuleWorld", starNodeSprite);
+            GameObject voidAshPickupPrefab = BuildVoidAshPickupPrefab("Pickup_VoidAsh", voidAshSprite, 25f);
+            GameObject batteryPickupPrefab = BuildBatteryPickupPrefab("Pickup_StarlightCell", batterySprite, 2f, false);
+            GameObject echoWorldPrefab = BuildEchoPickupPrefab("Pickup_EchoWorld", echoRunestoneSprite, echo32);
+            GameObject capsuleWorldPrefab = BuildCapsulePickupPrefab("Pickup_CapsuleWorld", capsuleSprite);
             GameObject pixieWorldPrefab = BuildPixiePickupPrefab("Pickup_PixieWorld", pixieSprite, pixieLumis);
-            GameObject activeRelicWorldPrefab = BuildActiveRelicPickupPrefab("Pickup_ActiveRelic", keySprite, activePillar);
+            GameObject activeRelicWorldPrefab = BuildActiveRelicPickupPrefab("Pickup_ActiveRelic", relicPillarScepterSprite, activePillar);
             activePillar.worldPickupPrefab = activeRelicWorldPrefab;
             activeSymphony.worldPickupPrefab = activeRelicWorldPrefab;
             activeEmbrace.worldPickupPrefab = activeRelicWorldPrefab;
@@ -1153,15 +1262,15 @@ namespace CosmicMythos.EditorTools
             EditorUtility.SetDirty(pixieCometTail);
 
             GameObject bombPrefab = BuildShatterSparkBombPrefab(sparkSprite);
-            GameObject rockPrefab = BuildBreakableRockPrefab("Rock_Breakable", rockSprite, new Color(0.85f, 0.85f, 0.95f), false, heartPickupPrefab, null, null);
-            GameObject tintedRockPrefab = BuildBreakableRockPrefab("Rock_Tinted", rockSprite, new Color(0.45f, 0.88f, 1f), true, null, soulFirePickupPrefab, keyPickupPrefab);
-            GameObject crystalPrefab = BuildBreakablePotPrefab("Crystal_Breakable", dustSprite, dustPickupPrefab);
+            GameObject rockPrefab = BuildBreakableRockPrefab("Rock_Breakable", rockSprite, Color.white, false, heartPickupPrefab, null, null);
+            GameObject tintedRockPrefab = BuildBreakableRockPrefab("Rock_Tinted", tintedRockSprite, Color.white, true, null, soulFirePickupPrefab, keyPickupPrefab);
+            GameObject crystalPrefab = BuildBreakablePotPrefab("Crystal_Breakable", crystalPotSprite, dustPickupPrefab);
             GameObject astralDecoyPrefab = BuildAstralDecoyPrefab(playerSprite);
 
             GameObject relicPedestalPrefab = BuildRelicPedestalPrefab(relicSprite, allRelics, false);
             GameObject lockedRelicPedestalPrefab = BuildRelicPedestalPrefab(relicSprite, allRelics, true);
             GameObject portalPrefab = BuildPortalPrefab(portalSprite);
-            GameObject crawlspacePrefab = BuildCrawlspacePrefab(portalSprite, relicPedestalPrefab, new List<GameObject> { voidAshPickupPrefab, soulFirePickupPrefab, sparkPickupPrefab, capsuleWorldPrefab });
+            GameObject crawlspacePrefab = BuildCrawlspacePrefab(crawlspaceSprite, relicPedestalPrefab, new List<GameObject> { voidAshPickupPrefab, soulFirePickupPrefab, sparkPickupPrefab, capsuleWorldPrefab });
             if (rockPrefab.TryGetComponent(out BreakableRock2D rockComp))
             {
                 rockComp.crawlspacePrefab = crawlspacePrefab;
@@ -1169,10 +1278,10 @@ namespace CosmicMythos.EditorTools
                 PrefabUtility.SavePrefabAsset(rockPrefab);
             }
 
-            var chestDrops = new List<GameObject> { dustPickupPrefab, heartPickupPrefab, soulFirePickupPrefab, voidAshPickupPrefab, keyPickupPrefab, sparkPickupPrefab, echoWorldPrefab, capsuleWorldPrefab };
-            GameObject goldenChestPrefab = BuildCosmicChestPrefab("Chest_Golden", chestSprite, new Color(1f, 0.85f, 0.25f), true, false, chestDrops, relicPedestalPrefab);
-            GameObject freeChestPrefab = BuildCosmicChestPrefab("Chest_Cosmic", chestSprite, new Color(0.65f, 0.72f, 0.9f), false, false, chestDrops, null);
-            GameObject spikedChestPrefab = BuildCosmicChestPrefab("Chest_SpikedMimic", chestSprite, new Color(0.95f, 0.28f, 0.35f), false, true, chestDrops, relicPedestalPrefab);
+            var chestDrops = new List<GameObject> { dustPickupPrefab, heartPickupPrefab, soulFirePickupPrefab, voidAshPickupPrefab, batteryPickupPrefab, keyPickupPrefab, sparkPickupPrefab, goldenKeyPickupPrefab, goldenSparkPickupPrefab, echoWorldPrefab, capsuleWorldPrefab };
+            GameObject goldenChestPrefab = BuildCosmicChestPrefab("Chest_Golden", chestSprite, Color.white, true, false, chestDrops, relicPedestalPrefab);
+            GameObject freeChestPrefab = BuildCosmicChestPrefab("Chest_Cosmic", chestCosmicSprite, Color.white, false, false, chestDrops, null);
+            GameObject spikedChestPrefab = BuildCosmicChestPrefab("Chest_SpikedMimic", chestSpikedSprite, Color.white, false, true, chestDrops, relicPedestalPrefab);
             activeFractureDie.d20PickupPool = new List<GameObject>(chestDrops) { goldenChestPrefab, freeChestPrefab };
             EditorUtility.SetDirty(activeFractureDie);
 
@@ -1194,57 +1303,61 @@ namespace CosmicMythos.EditorTools
             // Scene HUD / Draft Chest references will be wired on the scene & chest prefab
             var allDraftHymns = new List<HymnAttackData> { weepingHymn, solarHymn, choirHymn, threadHymn, mirageHymn, pillarSurgeHymn, sunbeamHymn, shatterBombHymn, abyssalRayHymn, tectonicPulseHymn };
             GameObject draftChestPrefab = BuildDraftChestPrefab(chestSprite, allDraftHymns);
-            GameObject godShrineDealPrefab = BuildGodShrineDealPrefab(altarSprite, allBlessings);
+            GameObject godShrineDealPrefab = BuildGodShrineDealPrefab(godPactAltarSprite, allBlessings);
 
             GameObject voidChaserPrefab = BuildEnemyPrefab("Enemy_VoidChaser", chaserSprite, CosmicEnemyAI2D.EnemyArchetype.VoidChaser, false, 65f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, null, capsuleWorldPrefab);
-            GameObject crimsonChestPrefab = BuildCrimsonChestPrefab(chestSprite, chestDrops, relicPedestalPrefab, voidAshPickupPrefab, soulFirePickupPrefab, voidChaserPrefab);
+            GameObject crimsonChestPrefab = BuildCrimsonChestPrefab(chestCrimsonSprite, chestDrops, relicPedestalPrefab, voidAshPickupPrefab, soulFirePickupPrefab, voidChaserPrefab);
             activeFractureDie.d20PickupPool.Add(crimsonChestPrefab);
             EditorUtility.SetDirty(activeFractureDie);
             if (roomRewardPrefab.TryGetComponent(out RoomRewardDropper2D rewardDropComp))
             {
                 rewardDropComp.rewardEntries.Add(new RoomRewardDropper2D.WeightedPrefabEntry { label = "Crimson Chest", prefab = crimsonChestPrefab, weight = 0.35f });
+                rewardDropComp.rewardEntries.Add(new RoomRewardDropper2D.WeightedPrefabEntry { label = "Starlight Cell", prefab = batteryPickupPrefab, weight = 0.55f });
+                rewardDropComp.rewardEntries.Add(new RoomRewardDropper2D.WeightedPrefabEntry { label = "Golden Key", prefab = goldenKeyPickupPrefab, weight = 0.2f });
+                rewardDropComp.rewardEntries.Add(new RoomRewardDropper2D.WeightedPrefabEntry { label = "Golden Spark", prefab = goldenSparkPickupPrefab, weight = 0.2f });
                 EditorUtility.SetDirty(roomRewardPrefab);
                 PrefabUtility.SavePrefabAsset(roomRewardPrefab);
             }
             GameObject orbitalCasterPrefab = BuildEnemyPrefab("Enemy_OrbitalCaster", casterSprite, CosmicEnemyAI2D.EnemyArchetype.OrbitalCaster, false, 55f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, null, capsuleWorldPrefab);
-            GameObject radialPulsarPrefab = BuildEnemyPrefab("Enemy_RadialPulsar", casterSprite, CosmicEnemyAI2D.EnemyArchetype.RadialPulsar, false, 70f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, null, capsuleWorldPrefab);
-            GameObject solarBomberPrefab = BuildEnemyPrefab("Enemy_SolarBomber", chaserSprite, CosmicEnemyAI2D.EnemyArchetype.SolarBomber, false, 48f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(1f, 0.42f, 0.28f), capsuleWorldPrefab);
-            GameObject phaseWeaverPrefab = BuildEnemyPrefab("Enemy_PhaseWeaver", casterSprite, CosmicEnemyAI2D.EnemyArchetype.PhaseWeaver, false, 58f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(0.75f, 0.52f, 1f), capsuleWorldPrefab);
+            GameObject radialPulsarPrefab = BuildEnemyPrefab("Enemy_RadialPulsar", pulsarSprite, CosmicEnemyAI2D.EnemyArchetype.RadialPulsar, false, 70f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, null, capsuleWorldPrefab);
+            GameObject solarBomberPrefab = BuildEnemyPrefab("Enemy_SolarBomber", bomberSprite, CosmicEnemyAI2D.EnemyArchetype.SolarBomber, false, 48f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, Color.white, capsuleWorldPrefab);
+            GameObject phaseWeaverPrefab = BuildEnemyPrefab("Enemy_PhaseWeaver", weaverSprite, CosmicEnemyAI2D.EnemyArchetype.PhaseWeaver, false, 58f, enemyProjPrefab, null, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, Color.white, capsuleWorldPrefab);
             GameObject splitterPrefab = BuildSplitterEnemyPrefab("Enemy_FracturedSplitter", chaserSprite, voidChaserPrefab, enemyProjPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
-            GameObject minibossPrefab = BuildEnemyPrefab("Miniboss_Echo", casterSprite, CosmicEnemyAI2D.EnemyArchetype.OrbitalCaster, true, 190f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
-            GameObject minibossSolarPrefab = BuildEnemyPrefab("Miniboss_SolarHeretic", chaserSprite, CosmicEnemyAI2D.EnemyArchetype.RadialPulsar, true, 225f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(1f, 0.58f, 0.25f));
-            GameObject minibossWraithPrefab = BuildEnemyPrefab("Miniboss_FracturedWraith", casterSprite, CosmicEnemyAI2D.EnemyArchetype.VoidChaser, true, 200f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(0.85f, 0.62f, 1f));
+            GameObject minibossPrefab = BuildEnemyPrefab("Miniboss_Echo", minibossEchoSprite, CosmicEnemyAI2D.EnemyArchetype.OrbitalCaster, true, 190f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab);
+            GameObject minibossSolarPrefab = BuildEnemyPrefab("Miniboss_SolarHeretic", bomberSprite, CosmicEnemyAI2D.EnemyArchetype.RadialPulsar, true, 225f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(1f, 0.85f, 0.65f));
+            GameObject minibossWraithPrefab = BuildEnemyPrefab("Miniboss_FracturedWraith", weaverSprite, CosmicEnemyAI2D.EnemyArchetype.VoidChaser, true, 200f, enemyProjPrefab, draftChestPrefab, dustPickupPrefab, keyPickupPrefab, sparkPickupPrefab, soulFirePickupPrefab, heartPickupPrefab, new Color(0.92f, 0.82f, 1f));
 
             GameObject bossRushAltarPrefab = BuildBossRushAltarPrefab(
-                altarSprite,
+                bossRushAltarSprite,
                 new List<GameObject> { minibossPrefab, minibossSolarPrefab, minibossWraithPrefab },
                 relicPedestalPrefab,
                 voidAshPickupPrefab
             );
 
             // 5 God-Themed Floor Bosses
-            GameObject bossSolarisPrefab = BuildBossSolarisPrefab(bossSprite, enemyProjPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
-            GameObject bossDeathPrefab = BuildGodAspectBossPrefab("Boss_FracturedEcho", "THE FRACTURED ECHO", GodAspect.Death, bossSprite, new Color(0.55f, 0.75f, 1f), enemyProjPrefab, voidChaserPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
-            GameObject bossElementsPrefab = BuildGodAspectBossPrefab("Boss_UnformedChoir", "THE UNFORMED CHOIR", GodAspect.Elements, bossSprite, new Color(0.5f, 0.95f, 0.6f), enemyProjPrefab, solarBomberPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
-            GameObject bossFatePrefab = BuildGodAspectBossPrefab("Boss_FateWeaver", "THE WEAVER OF THREADS", GodAspect.Fate, bossSprite, new Color(1f, 0.88f, 0.4f), enemyProjPrefab, phaseWeaverPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
-            GameObject bossDreamsPrefab = BuildGodAspectBossPrefab("Boss_MirrorOfLonging", "THE MIRROR OF LONGING", GodAspect.Dreams, bossSprite, new Color(0.82f, 0.52f, 1f), enemyProjPrefab, orbitalCasterPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
+            GameObject bossSolarisPrefab = BuildBossSolarisPrefab(bossSprite, enemyProjPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab, starNodePrefab);
+            GameObject bossDeathPrefab = BuildGodAspectBossPrefab("Boss_FracturedEcho", "THE FRACTURED ECHO", GodAspect.Death, bossDeathSprite, Color.white, enemyProjPrefab, voidChaserPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
+            GameObject bossElementsPrefab = BuildGodAspectBossPrefab("Boss_UnformedChoir", "THE UNFORMED CHOIR", GodAspect.Elements, bossElementsSprite, Color.white, enemyProjPrefab, solarBomberPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
+            GameObject bossFatePrefab = BuildGodAspectBossPrefab("Boss_FateWeaver", "THE WEAVER OF THREADS", GodAspect.Fate, bossFateSprite, Color.white, enemyProjPrefab, phaseWeaverPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
+            GameObject bossDreamsPrefab = BuildGodAspectBossPrefab("Boss_MirrorOfLonging", "THE MIRROR OF LONGING", GodAspect.Dreams, bossDreamsSprite, Color.white, enemyProjPrefab, orbitalCasterPrefab, draftChestPrefab, relicPedestalPrefab, portalPrefab, godShrineDealPrefab, bossRushAltarPrefab);
 
             GameObject lightBridgePrefab = BuildLightBridgePrefab(bridgeSprite);
             GameObject prayerAltarPrefab = BuildPrayerAltarPrefab(altarSprite, allBlessings);
-            GameObject bloodBankPrefab = BuildBloodBankPrefab(altarSprite, relicPedestalPrefab, allRelics);
-            GameObject dustBeggarPrefab = BuildDustBeggarPrefab(casterSprite, chestDrops, relicPedestalPrefab, allRelics);
-            GameObject keyBeggarPrefab = BuildKeyBeggarPrefab(casterSprite, new List<GameObject> { goldenChestPrefab, freeChestPrefab, soulFirePickupPrefab, capsuleWorldPrefab }, relicPedestalPrefab, allRelics);
-            GameObject bloodBeggarPrefab = BuildBloodBeggarPrefab(casterSprite, new List<GameObject> { soulFirePickupPrefab, voidAshPickupPrefab, capsuleWorldPrefab, keyPickupPrefab }, relicPedestalPrefab, allRelics);
-            GameObject fortuneAltarPrefab = BuildFortuneAltarPrefab(altarSprite, chestDrops, pixieWorldPrefab, allPixies);
-            GameObject soulBrazierPrefab = BuildSoulBrazierPrefab(altarSprite);
-            GameObject prayerStatuePrefab = BuildPrayerStatueBossPrefab(casterSprite, minibossWraithPrefab, relicPedestalPrefab, keyPickupPrefab, soulFirePickupPrefab);
-            GameObject slotMachinePrefab = BuildSlotMachinePrefab(altarSprite, dustPickupPrefab, heartPickupPrefab, soulFirePickupPrefab, keyPickupPrefab, sparkPickupPrefab, capsuleWorldPrefab, relicPedestalPrefab, wispMinionPrefab, voidChaserPrefab);
-            GameObject sacrificePadPrefab = BuildSacrificePadPrefab(starNodeSprite, dustPickupPrefab, sparkPickupPrefab, goldenChestPrefab, relicPedestalPrefab);
+            GameObject bloodBankPrefab = BuildBloodBankPrefab(bloodBankSprite, relicPedestalPrefab, allRelics);
+            GameObject dustBeggarPrefab = BuildDustBeggarPrefab(beggarDustSprite, chestDrops, relicPedestalPrefab, allRelics);
+            GameObject keyBeggarPrefab = BuildKeyBeggarPrefab(beggarKeySprite, new List<GameObject> { goldenChestPrefab, freeChestPrefab, soulFirePickupPrefab, capsuleWorldPrefab }, relicPedestalPrefab, allRelics);
+            GameObject bloodBeggarPrefab = BuildBloodBeggarPrefab(beggarBloodSprite, new List<GameObject> { soulFirePickupPrefab, voidAshPickupPrefab, capsuleWorldPrefab, keyPickupPrefab }, relicPedestalPrefab, allRelics);
+            GameObject fortuneAltarPrefab = BuildFortuneAltarPrefab(fortuneOracleSprite, chestDrops, pixieWorldPrefab, allPixies);
+            GameObject soulBrazierPrefab = BuildSoulBrazierPrefab(soulBrazierSprite);
+            GameObject prayerStatuePrefab = BuildPrayerStatueBossPrefab(angelStatueSprite, minibossWraithPrefab, relicPedestalPrefab, keyPickupPrefab, soulFirePickupPrefab);
+            GameObject slotMachinePrefab = BuildSlotMachinePrefab(slotSprite, dustPickupPrefab, heartPickupPrefab, soulFirePickupPrefab, keyPickupPrefab, sparkPickupPrefab, capsuleWorldPrefab, relicPedestalPrefab, wispMinionPrefab, voidChaserPrefab);
+            GameObject sacrificePadPrefab = BuildSacrificePadPrefab(sacrificePadSprite, dustPickupPrefab, sparkPickupPrefab, goldenChestPrefab, relicPedestalPrefab);
             GameObject lavaPrefab = BuildLavaHazardPrefab(lavaSprite);
-            GameObject spikesPrefab = BuildFloorSpikesPrefab(rockSprite);
-            GameObject volatileCorePrefab = BuildVolatileCorePrefab(emberSprite);
-            GameObject grimaceTurretPrefab = BuildGrimaceTurretPrefab(rockSprite, enemyProjPrefab);
-            GameObject challengeShrinePrefab = BuildChallengeShrinePrefab(altarSprite, new List<GameObject> { voidChaserPrefab, orbitalCasterPrefab, radialPulsarPrefab, solarBomberPrefab, phaseWeaverPrefab }, goldenChestPrefab);
+            GameObject spikesPrefab = BuildFloorSpikesPrefab(spikesSprite);
+            GameObject volatileCorePrefab = BuildVolatileCorePrefab(volatileCoreSprite);
+            GameObject grimaceTurretPrefab = BuildGrimaceTurretPrefab(grimaceTurretSprite, enemyProjPrefab);
+            GameObject challengeShrinePrefab = BuildChallengeShrinePrefab(challengeAltarSprite, new List<GameObject> { voidChaserPrefab, orbitalCasterPrefab, radialPulsarPrefab, solarBomberPrefab, phaseWeaverPrefab }, goldenChestPrefab);
+            GameObject astralDiceAltarPrefab = BuildAstralDiceAltarPrefab(diceAltarSprite, allRelics, allActiveRelics, new List<GameObject>(chestDrops) { goldenChestPrefab, freeChestPrefab });
 
             GameObject startIsland = BuildIslandPrefab("Island_Start", islandSprite, barrierSprite, rockSprite, RoomType.Start, null, null, null, null, root =>
             {
@@ -1316,8 +1429,18 @@ namespace CosmicMythos.EditorTools
                 mimic.transform.localPosition = new Vector3(-2.1f, -1.25f, 0f);
                 GameObject crimson = Object.Instantiate(crimsonChestPrefab, root.transform);
                 crimson.transform.localPosition = new Vector3(2.1f, -1.25f, 0f);
+
+                GameObject relicRerollObj = new GameObject("RelicRestockAltar");
+                relicRerollObj.transform.SetParent(root.transform, false);
+                relicRerollObj.transform.localPosition = new Vector3(0f, -1.55f, 0f);
+                CircleCollider2D relicRerollCol = relicRerollObj.AddComponent<CircleCollider2D>();
+                relicRerollCol.isTrigger = true;
+                relicRerollCol.radius = 0.65f;
+                ShopRerollAltar2D relicReroll = relicRerollObj.AddComponent<ShopRerollAltar2D>();
+                relicReroll.canJamAfterUse = true;
+                relicReroll.worldLabel = CreateWorldLabel(relicRerollObj.transform, "RelicRerollLabel", new Vector3(0f, 0.7f, 0f), 2.0f, new Color(1f, 0.85f, 0.4f));
             });
-            GameObject effigyPrefab = BuildShopkeeperEffigyPrefab(casterSprite, new List<GameObject> { dustPickupPrefab, keyPickupPrefab }, dustPickupPrefab, voidAshPickupPrefab);
+            GameObject effigyPrefab = BuildShopkeeperEffigyPrefab(effigySprite, new List<GameObject> { dustPickupPrefab, keyPickupPrefab }, dustPickupPrefab, voidAshPickupPrefab);
             GameObject shopIsland = BuildShopIslandPrefab(islandSprite, barrierSprite, rockSprite, altarSprite, dustPickupPrefab, effigyPrefab, relicPedestalPrefab, minibossSolarPrefab, relicMerchantsSeal, allRelics, allActiveRelics, allPixies, allEchoes);
             GameObject prayerIsland = BuildIslandPrefab("Island_Prayer", islandSprite, barrierSprite, rockSprite, RoomType.Prayer, null, null, null, prayerAltarPrefab, root =>
             {
@@ -1340,6 +1463,49 @@ namespace CosmicMythos.EditorTools
                 effigy.transform.localPosition = new Vector3(0f, -1.75f, 0f);
                 GameObject slot = Object.Instantiate(slotMachinePrefab, root.transform);
                 slot.transform.localPosition = new Vector3(0f, 1.85f, 0f);
+            });
+            GameObject sanctumIsland = BuildIslandPrefab("Island_Sanctum", islandSprite, barrierSprite, rockSprite, RoomType.Sanctum, null, null, null, relicPedestalPrefab, root =>
+            {
+                if (root.TryGetComponent(out SpriteRenderer sr)) sr.color = new Color(0.65f, 0.86f, 1f, 1f);
+                CreateWorldLabel(root.transform, "SanctumTitle", new Vector3(0f, 1.95f, 0f), 2.2f, new Color(0.55f, 0.92f, 1f)).text = "PLANETARIUM OF ~";
+                GameObject sf1 = Object.Instantiate(soulFirePickupPrefab, root.transform);
+                sf1.transform.localPosition = new Vector3(-2.1f, 0.25f, 0f);
+                GameObject sf2 = Object.Instantiate(soulFirePickupPrefab, root.transform);
+                sf2.transform.localPosition = new Vector3(2.1f, 0.25f, 0f);
+                GameObject st1 = Object.Instantiate(starNodePrefab, root.transform);
+                st1.transform.localPosition = new Vector3(-2.1f, -1.35f, 0f);
+                GameObject st2 = Object.Instantiate(starNodePrefab, root.transform);
+                st2.transform.localPosition = new Vector3(2.1f, -1.35f, 0f);
+                GameObject dice = Object.Instantiate(astralDiceAltarPrefab, root.transform);
+                dice.transform.localPosition = new Vector3(0f, -1.55f, 0f);
+            });
+            GameObject curseIsland = BuildIslandPrefab("Island_Curse", islandSprite, barrierSprite, rockSprite, RoomType.Curse, null, null, null, null, root =>
+            {
+                if (root.TryGetComponent(out SpriteRenderer sr)) sr.color = new Color(0.65f, 0.28f, 0.42f, 1f);
+                CreateWorldLabel(root.transform, "CurseTitle", new Vector3(0f, 1.95f, 0f), 2.2f, new Color(0.95f, 0.28f, 0.42f)).text = "CURSED CHAMBER [THORNS]";
+                GameObject cc1 = Object.Instantiate(crimsonChestPrefab, root.transform);
+                cc1.transform.localPosition = new Vector3(-1.4f, 0.25f, 0f);
+                GameObject cc2 = Object.Instantiate(crimsonChestPrefab, root.transform);
+                cc2.transform.localPosition = new Vector3(1.4f, 0.25f, 0f);
+                GameObject va = Object.Instantiate(voidAshPickupPrefab, root.transform);
+                va.transform.localPosition = new Vector3(0f, -1.25f, 0f);
+                GameObject cap = Object.Instantiate(capsuleWorldPrefab, root.transform);
+                cap.transform.localPosition = new Vector3(0f, 1.05f, 0f);
+            });
+            GameObject arcadeIsland = BuildIslandPrefab("Island_Arcade", islandSprite, barrierSprite, rockSprite, RoomType.Arcade, null, null, null, null, root =>
+            {
+                if (root.TryGetComponent(out SpriteRenderer sr)) sr.color = new Color(0.95f, 0.85f, 0.58f, 1f);
+                CreateWorldLabel(root.transform, "ArcadeTitle", new Vector3(0f, 2.0f, 0f), 2.2f, new Color(1f, 0.82f, 0.28f)).text = "COSMIC PARLOR (ARCADE)";
+                GameObject slot = Object.Instantiate(slotMachinePrefab, root.transform);
+                slot.transform.localPosition = new Vector3(-2.15f, 0.8f, 0f);
+                GameObject bank = Object.Instantiate(bloodBankPrefab, root.transform);
+                bank.transform.localPosition = new Vector3(2.15f, 0.8f, 0f);
+                GameObject oracle = Object.Instantiate(fortuneAltarPrefab, root.transform);
+                oracle.transform.localPosition = new Vector3(-2.15f, -1.1f, 0f);
+                GameObject dustBeg = Object.Instantiate(dustBeggarPrefab, root.transform);
+                dustBeg.transform.localPosition = new Vector3(2.15f, -1.1f, 0f);
+                GameObject chest = Object.Instantiate(freeChestPrefab, root.transform);
+                chest.transform.localPosition = new Vector3(0f, -0.15f, 0f);
             });
 
             GameObject bossIslandLife = BuildIslandPrefab("Island_Boss_Life", islandSprite, barrierSprite, rockSprite, RoomType.Boss, new[] { bossSolarisPrefab }, lavaPrefab, null, null);
@@ -1416,7 +1582,10 @@ namespace CosmicMythos.EditorTools
                     shopRoomPrefab = shopIsland,
                     prayerRoomPrefab = prayerIsland,
                     bossRoomPrefab = kvp.Value,
-                    secretRoomPrefab = secretIsland
+                    secretRoomPrefab = secretIsland,
+                    sanctumRoomPrefab = sanctumIsland,
+                    curseRoomPrefab = curseIsland,
+                    arcadeRoomPrefab = arcadeIsland
                 });
             }
 
@@ -1432,7 +1601,7 @@ namespace CosmicMythos.EditorTools
             darknessMgr.playerHealth = playerObj.GetComponent<CosmicHealth>();
 
             // HUD Canvas + Minimap + Boss HP Bar + Modal UI + Run Manager
-            BuildHUDAndRunManager(uiWhiteSprite, playerObj, floorGen, darknessMgr, allCharacters, charDeath);
+            BuildHUDAndRunManager(uiWhiteSprite, uiVignetteSprite, uiCardFrameSprite, playerObj, floorGen, darknessMgr, allCharacters, charDeath);
 
             // Save Scene & Register in Build Settings
             if (!Directory.Exists("Assets/Scenes")) Directory.CreateDirectory("Assets/Scenes");
@@ -1541,6 +1710,8 @@ namespace CosmicMythos.EditorTools
 
         private static void BuildHUDAndRunManager(
             Sprite uiWhite,
+            Sprite uiVignette,
+            Sprite uiCardFrame,
             GameObject playerObj,
             CosmicFloorGenerator2D floorGen,
             SolarDarknessManager2D darknessMgr,
@@ -1560,10 +1731,10 @@ namespace CosmicMythos.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
 
-            // Darkness vignette
+            // Darkness vignette (radial spotlight mask)
             GameObject vigObj = CreateUIRect("DarknessVignette", canvasObj.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Image vigImg = vigObj.AddComponent<Image>();
-            vigImg.sprite = uiWhite;
+            vigImg.sprite = uiVignette != null ? uiVignette : uiWhite;
             vigImg.color = new Color(0f, 0f, 0f, 0f);
             vigImg.raycastTarget = false;
             darknessMgr.darknessVignetteOverlay = vigImg;
@@ -1616,6 +1787,14 @@ namespace CosmicMythos.EditorTools
             relicIconTemplate.GetComponent<RectTransform>().sizeDelta = new Vector2(30, 30);
             relicIconTemplate.GetComponent<Image>().sprite = uiWhite;
             hud.relicIconPrefab = SaveAsPrefab(relicIconTemplate, PrefabFolder + "/UI_RelicIcon.prefab");
+
+            // Mid-Left: Isaac Found HUD Live Stats
+            GameObject foundPanel = CreateUIRect("FoundStatsPanel", canvasObj.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(108, -428), new Vector2(180, 168));
+            Image foundBg = foundPanel.AddComponent<Image>();
+            foundBg.sprite = uiWhite;
+            foundBg.color = new Color(0.05f, 0.07f, 0.14f, 0.62f);
+            hud.foundStatsText = CreateTMP("FoundStatsText", foundPanel.transform, new Vector2(6, 0), new Vector2(164, 156), "PWR  24.0", 14, TextAlignmentOptions.Left);
+            hud.foundStatsText.color = new Color(0.86f, 0.92f, 1f, 0.92f);
 
             // Top-Center: Floor Banner + Player HP + Soul Fire Health Window + Boss HP Bar
             hud.chapterTitleText = CreateTMP("FloorBanner", canvasObj.transform, new Vector2(0, -24), new Vector2(520, 34), "FLOOR 1", 22, TextAlignmentOptions.Center, new Vector2(0.5f, 1f));
@@ -1675,7 +1854,7 @@ namespace CosmicMythos.EditorTools
             // Bottom-Left: Fanned Hymn Deck
             GameObject deckContainer = CreateUIRect("HymnDeckContainer", canvasObj.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(210, 125), new Vector2(360, 160));
             hud.hymnDeckContainer = deckContainer.transform;
-            hud.hymnSlotUIPrefab = BuildHymnCardSlotUIPrefab(uiWhite);
+            hud.hymnSlotUIPrefab = BuildHymnCardSlotUIPrefab(uiWhite, uiCardFrame);
             hud.activeHymnChargeBar = CreateBarSlider("ActiveChargeBar", canvasObj.transform, new Vector2(0, 0), new Vector2(210, 26), new Vector2(180, 16), new Color(0.3f, 0.9f, 1f), uiWhite);
             hud.activeHymnChargeLabel = CreateTMP("ActiveChargeLabel", hud.activeHymnChargeBar.transform, Vector2.zero, new Vector2(180, 20), "3/3 Charges", 13, TextAlignmentOptions.Center);
 
@@ -1709,7 +1888,7 @@ namespace CosmicMythos.EditorTools
             hlg.childAlignment = TextAnchor.MiddleCenter;
             modal.draftPanel = draftPanel;
             modal.draftCardContainer = draftRow.transform;
-            modal.draftCardPrefab = BuildDraftCardChoicePrefab(uiWhite);
+            modal.draftCardPrefab = BuildDraftCardChoicePrefab(uiWhite, uiCardFrame);
 
             // Forge Panel
             GameObject forgePanel = CreateModalBackdrop("ShopForgePanel", canvasObj.transform, uiWhite, new Vector2(640, 440));
@@ -1761,8 +1940,19 @@ namespace CosmicMythos.EditorTools
             charVlg.childAlignment = TextAnchor.UpperCenter;
             modal.characterSelectPanel = charPanel;
             modal.characterListContainer = charCol.transform;
-            modal.characterButtonPrefab = CreateUIButton("CharOptionPrefab", charPanel.transform, Vector2.zero, new Vector2(580, 62), "Sibling", uiWhite).gameObject;
-            modal.characterButtonPrefab = SaveAsPrefab(modal.characterButtonPrefab, PrefabFolder + "/UI_CharacterOption.prefab");
+            Button charOptBtn = CreateUIButton("CharOptionPrefab", charPanel.transform, Vector2.zero, new Vector2(580, 62), "Sibling", uiWhite);
+            GameObject charPortrait = CreateUIRect("Portrait", charOptBtn.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(32f, 0f), new Vector2(44f, 44f));
+            Image charPortraitImg = charPortrait.AddComponent<Image>();
+            charPortraitImg.sprite = uiWhite;
+            charPortraitImg.preserveAspect = true;
+            TextMeshProUGUI charBtnTmp = charOptBtn.GetComponentInChildren<TextMeshProUGUI>();
+            if (charBtnTmp != null)
+            {
+                RectTransform lblRect = charBtnTmp.GetComponent<RectTransform>();
+                lblRect.offsetMin = new Vector2(62f, 4f);
+                lblRect.offsetMax = new Vector2(-12f, -4f);
+            }
+            modal.characterButtonPrefab = SaveAsPrefab(charOptBtn.gameObject, PrefabFolder + "/UI_CharacterOption.prefab");
             charPanel.SetActive(false);
 
             // Run Summary Panel (Death / Victory)
@@ -1789,8 +1979,8 @@ namespace CosmicMythos.EditorTools
                 "• <b>Hymns</b>: Attack cards granting Devotion to the 5 Siblings (3 Devotion awakens a Transformation).\n" +
                 "• <b>Relics</b>: Passive modifiers, Familiars, Orbitals, and tear behaviors (stacks freely).\n" +
                 "• <b>Soul Fire & Void Ash</b>: Secondary shields absorbed before Base Life; shattered Void Ash erupts in room novas.\n" +
-                "• <b>Secrets, Crawlspaces & Trials</b>: Bomb cracked walls, tinted rocks, Shopkeeper husks, Wheel of Fate & Seraph Statues with [G].\n" +
-                "• <b>Floor 2+ Escalation</b>: Unlocks the Shop Cosmic Forge (+Upgrade/Purge), Boss Rush Gauntlets, and Floor Curses!",
+                "• <b>Secrets, Crawlspaces & Trials</b>: Bomb cracked walls, tinted rocks, Shopkeeper husks, Wheel of Fate & Seraph Statues with [G]; dash/Mantle past Curse Room (C) thorns.\n" +
+                "• <b>Floor 2+ Escalation</b>: Unlocks the Shop Cosmic Forge (+Upgrade/Purge), Boss Rush Gauntlets, Planetariums (* w/ 1-6 Pip Astral Dice), Even-Floor Arcades ($ w/ 5+ Dust), and Floor Curses!",
                 15, TextAlignmentOptions.TopLeft);
             modal.guideCloseButton = CreateUIButton("CloseGuideBtn", guidePanel.transform, new Vector2(0, -218), new Vector2(180, 38), "Close (F1)", uiWhite);
             modal.guidePanel = guidePanel;
@@ -1825,12 +2015,13 @@ namespace CosmicMythos.EditorTools
             return btn;
         }
 
-        private static GameObject BuildDraftCardChoicePrefab(Sprite uiWhite)
+        private static GameObject BuildDraftCardChoicePrefab(Sprite uiWhite, Sprite uiCardFrame = null)
         {
             GameObject card = new GameObject("DraftCardChoice", typeof(RectTransform), typeof(Image));
             card.GetComponent<RectTransform>().sizeDelta = new Vector2(205, 240);
-            card.GetComponent<Image>().sprite = uiWhite;
-            card.GetComponent<Image>().color = new Color(0.11f, 0.14f, 0.26f, 1f);
+            Image cardBg = card.GetComponent<Image>();
+            cardBg.sprite = uiCardFrame != null ? uiCardFrame : uiWhite;
+            cardBg.color = uiCardFrame != null ? Color.white : new Color(0.11f, 0.14f, 0.26f, 1f);
 
             GameObject art = CreateUIRect("CardArt", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 56), new Vector2(72, 72));
             art.AddComponent<Image>();
@@ -1858,13 +2049,14 @@ namespace CosmicMythos.EditorTools
             return SaveAsPrefab(row, PrefabFolder + "/UI_ForgeSlot.prefab");
         }
 
-        private static GameObject BuildHymnCardSlotUIPrefab(Sprite uiWhite)
+        private static GameObject BuildHymnCardSlotUIPrefab(Sprite uiWhite, Sprite uiCardFrame = null)
         {
             GameObject root = new GameObject("HymnCardSlotUI", typeof(RectTransform), typeof(Image));
             RectTransform rt = root.GetComponent<RectTransform>();
             rt.sizeDelta = new Vector2(90, 128);
-            root.GetComponent<Image>().sprite = uiWhite;
-            root.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.22f, 0.95f);
+            Image slotBg = root.GetComponent<Image>();
+            slotBg.sprite = uiCardFrame != null ? uiCardFrame : uiWhite;
+            slotBg.color = uiCardFrame != null ? Color.white : new Color(0.1f, 0.12f, 0.22f, 0.95f);
 
             GameObject frame = CreateUIRect("ActiveFrame", root.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(8, 8));
             Image frameImg = frame.AddComponent<Image>();
@@ -2047,7 +2239,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Altar_BossRushGauntlet");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(1f, 0.35f, 0.42f);
+            sr.color = Color.white;
             sr.sortingOrder = 910;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -2067,7 +2259,8 @@ namespace CosmicMythos.EditorTools
             GameObject relicPedestal,
             GameObject portal,
             GameObject godShrineDeal,
-            GameObject bossRushAltar = null)
+            GameObject bossRushAltar = null,
+            GameObject starNode = null)
         {
             GameObject go = new GameObject("Boss_Solaris");
             go.tag = "Enemy";
@@ -2087,6 +2280,7 @@ namespace CosmicMythos.EditorTools
 
             SolarisBossAI2D bossAI = go.AddComponent<SolarisBossAI2D>();
             bossAI.enemyProjectilePrefab = enemyProj;
+            bossAI.starNodePrefab = starNode;
 
             FloorBossPortal2D bossPortal = go.AddComponent<FloorBossPortal2D>();
             bossPortal.hymnDraftChestPrefab = draftChest;
@@ -2323,6 +2517,20 @@ namespace CosmicMythos.EditorTools
             edge.keyLockDoor = keyObj.AddComponent<KeyLockedDoor2D>();
             keyObj.SetActive(false);
 
+            GameObject curseObj = new GameObject($"CurseThornDoor_{dirName}");
+            curseObj.transform.SetParent(parent, false);
+            curseObj.transform.localPosition = localPos;
+            SpriteRenderer csr = curseObj.AddComponent<SpriteRenderer>();
+            csr.sprite = barrierSprite;
+            csr.color = new Color(0.95f, 0.14f, 0.28f, 0.72f);
+            csr.sortingOrder = 505;
+            BoxCollider2D ccol = curseObj.AddComponent<BoxCollider2D>();
+            ccol.isTrigger = true;
+            ccol.size = colliderSize;
+            curseObj.AddComponent<CurseThornThreshold2D>();
+            edge.curseThornDoor = curseObj;
+            curseObj.SetActive(false);
+
             return edge;
         }
 
@@ -2486,6 +2694,7 @@ namespace CosmicMythos.EditorTools
             string displayName,
             GodAspect aspect,
             string tagline,
+            Sprite charSprite,
             Color tint,
             float maxHp,
             float soulFire,
@@ -2507,6 +2716,7 @@ namespace CosmicMythos.EditorTools
             data.siblingName = displayName;
             data.aspect = aspect;
             data.loreTagline = tagline;
+            data.characterSprite = charSprite;
             data.characterTint = tint;
             data.startingMaxHealth = maxHp;
             data.startingSoulFire = soulFire;
@@ -2551,11 +2761,12 @@ namespace CosmicMythos.EditorTools
             return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
         }
 
-        private static GameObject BuildCurrencyPickupPrefab(string name, Sprite sprite, CurrencyWorldPickup2D.CurrencyKind kind, int amount)
+        private static GameObject BuildCurrencyPickupPrefab(string name, Sprite sprite, CurrencyWorldPickup2D.CurrencyKind kind, int amount, Color? tint = null)
         {
             GameObject go = new GameObject(name);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
+            if (tint.HasValue) sr.color = tint.Value;
             sr.sortingOrder = 800;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -2587,7 +2798,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject(name);
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.55f, 0.22f, 0.85f, 1f);
             sr.sortingOrder = 805;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -2598,12 +2808,28 @@ namespace CosmicMythos.EditorTools
             return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
         }
 
+        private static GameObject BuildBatteryPickupPrefab(string name, Sprite sprite, float chargeAmt, bool full)
+        {
+            GameObject go = new GameObject(name);
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 805;
+            go.transform.localScale = Vector3.one * 0.95f;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.45f;
+            AstralBatteryPickup2D p = go.AddComponent<AstralBatteryPickup2D>();
+            p.chargeAmount = chargeAmt;
+            p.fullRecharge = full;
+            go.AddComponent<WorldPickupBob2D>().magnetizeToPlayer = true;
+            return SaveAsPrefab(go, $"{PrefabFolder}/{name}.prefab");
+        }
+
         private static GameObject BuildShopkeeperEffigyPrefab(Sprite sprite, List<GameObject> lootDrops, GameObject dustDrop, GameObject voidAshDrop)
         {
             GameObject go = new GameObject("Prop_ShopkeeperEffigy");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.58f, 0.56f, 0.65f, 1f);
             sr.sortingOrder = 890;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.radius = 0.5f;
@@ -2718,7 +2944,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Chest_Crimson");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.86f, 0.16f, 0.32f);
             sr.sortingOrder = 885;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -2815,9 +3040,8 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Crawlspace_StarlightRift");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = portalSprite;
-            sr.color = new Color(0.35f, 0.85f, 1f, 0.92f);
             sr.sortingOrder = -50;
-            go.transform.localScale = Vector3.one * 0.72f;
+            go.transform.localScale = Vector3.one * 0.95f;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
             col.radius = 0.65f;
@@ -2828,15 +3052,32 @@ namespace CosmicMythos.EditorTools
             return SaveAsPrefab(go, PrefabFolder + "/Crawlspace_StarlightRift.prefab");
         }
 
+        private static GameObject BuildAstralDiceAltarPrefab(Sprite altarSprite, List<EmotionItemData> relics, List<ActiveRelicData> activeRelics, List<GameObject> pickups)
+        {
+            GameObject go = new GameObject("AstralDiceAltar");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = altarSprite;
+            sr.sortingOrder = 900;
+            go.transform.localScale = Vector3.one * 0.85f;
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.75f;
+            AstralDiceAltar2D dice = go.AddComponent<AstralDiceAltar2D>();
+            dice.relicPool = new List<EmotionItemData>(relics);
+            dice.activeRelicPool = new List<ActiveRelicData>(activeRelics);
+            dice.pickupPool = new List<GameObject>(pickups);
+            dice.worldLabel = CreateWorldLabel(go.transform, "DiceLabel", new Vector3(0f, 0.85f, 0f), 2.0f, new Color(0.55f, 0.95f, 1f));
+            return SaveAsPrefab(go, PrefabFolder + "/AstralDiceAltar.prefab");
+        }
+
         private static GameObject BuildBreakablePotPrefab(string name, Sprite sprite, GameObject dropPrefab)
         {
             GameObject go = new GameObject(name);
             go.tag = "Environment";
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.62f, 0.88f, 1f, 0.95f);
             sr.sortingOrder = 500;
-            go.transform.localScale = Vector3.one * 1.25f;
+            go.transform.localScale = Vector3.one * 1.15f;
             go.AddComponent<TopDownYSort>().isStaticProp = true;
             BoxCollider2D col = go.AddComponent<BoxCollider2D>();
             col.size = new Vector2(0.55f, 0.55f);
@@ -2920,7 +3161,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Shrine_GodPact");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(1f, 0.84f, 0.28f);
+            sr.color = Color.white;
             sr.sortingOrder = 905;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3023,7 +3264,6 @@ namespace CosmicMythos.EditorTools
             go.tag = "Environment";
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = emberSprite;
-            sr.color = new Color(1f, 0.62f, 0.25f);
             sr.sortingOrder = 50;
             go.transform.localScale = Vector3.one * 1.15f;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
@@ -3042,7 +3282,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Pad_SacrificeRune");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = starSprite;
-            sr.color = new Color(0.95f, 0.22f, 0.32f, 0.9f);
+            sr.color = Color.white;
             sr.sortingOrder = -190;
             go.transform.localScale = Vector3.one * 1.45f;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
@@ -3086,7 +3326,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Shrine_PillarTrial");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(1f, 0.65f, 0.25f);
+            sr.color = Color.white;
             sr.sortingOrder = 900;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3103,7 +3343,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("SoulBrazier_Altar");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(0.42f, 0.85f, 1f);
             sr.sortingOrder = 905;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3118,7 +3357,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Prop_PrayerAngelStatue");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = statueSprite;
-            sr.color = new Color(0.86f, 0.94f, 1f);
+            sr.color = Color.white;
             sr.sortingOrder = 910;
             go.transform.localScale = Vector3.one * 1.15f;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
@@ -3147,7 +3386,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("SlotMachine_WheelOfFate");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(1f, 0.85f, 0.25f);
             sr.sortingOrder = 905;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3172,7 +3410,6 @@ namespace CosmicMythos.EditorTools
             go.tag = "Environment";
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = rockSprite;
-            sr.color = new Color(0.55f, 0.52f, 0.68f);
             sr.sortingOrder = 100;
             go.transform.localScale = Vector3.one * 1.1f;
             BoxCollider2D col = go.AddComponent<BoxCollider2D>();
@@ -3187,7 +3424,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("CrimsonTithe_BloodBank");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(0.95f, 0.3f, 0.38f);
             sr.sortingOrder = 900;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3218,7 +3454,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("WanderingRemnant_DustBeggar");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.75f, 0.92f, 1f);
             sr.sortingOrder = 910;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3236,7 +3471,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("WardenOfKeys_KeyBeggar");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(1f, 0.86f, 0.35f);
             sr.sortingOrder = 910;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3254,7 +3488,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("CrimsonMendicant_BloodBeggar");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.95f, 0.25f, 0.35f);
             sr.sortingOrder = 910;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3272,7 +3505,6 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Oracle_FortuneAltar");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = altarSprite;
-            sr.color = new Color(0.76f, 0.52f, 1f);
             sr.sortingOrder = 905;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;
@@ -3303,7 +3535,7 @@ namespace CosmicMythos.EditorTools
             GameObject go = new GameObject("Hazard_BlightCloud");
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.color = new Color(0.45f, 0.92f, 0.42f, 0.65f);
+            sr.color = new Color(1f, 1f, 1f, 0.85f);
             sr.sortingOrder = -180;
             go.transform.localScale = Vector3.one * 1.45f;
             CircleCollider2D col = go.AddComponent<CircleCollider2D>();
@@ -3369,173 +3601,6 @@ namespace CosmicMythos.EditorTools
             mat.color = new Color(0.88f, 0.96f, 1f, 0.95f);
             AssetDatabase.CreateAsset(mat, path);
             return mat;
-        }
-
-        private static Sprite CreatePixelSprite(string name, int width, int height, System.Action<Texture2D, int, int> drawer)
-        {
-            string pngPath = $"{SpriteFolder}/{name}.png";
-            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            Color[] clear = new Color[width * height];
-            tex.SetPixels(clear);
-            drawer(tex, width, height);
-            tex.Apply();
-
-            File.WriteAllBytes(pngPath, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceUpdate);
-
-            TextureImporter importer = AssetImporter.GetAtPath(pngPath) as TextureImporter;
-            if (importer != null)
-            {
-                importer.textureType = TextureImporterType.Sprite;
-                importer.filterMode = FilterMode.Point;
-                importer.spritePixelsPerUnit = 16;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
-            }
-
-            return AssetDatabase.LoadAssetAtPath<Sprite>(pngPath);
-        }
-
-        // --- Pixel Art Procedural Drawers ---
-        private static void DrawOctagonIsland(Texture2D t, int w, int h)
-        {
-            Vector2 c = new Vector2(w * 0.5f, h * 0.5f);
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = Mathf.Abs(x - c.x) / (w * 0.46f);
-                    float ny = Mathf.Abs(y - c.y) / (h * 0.44f);
-                    float oct = Mathf.Max(nx, ny, (nx + ny) * 0.72f);
-                    if (oct <= 1.0f)
-                    {
-                        Color col = (oct > 0.92f) ? new Color(0.18f, 0.14f, 0.25f) : new Color(0.11f, 0.09f, 0.16f);
-                        if (((x * 13 + y * 7) % 47) == 0 && oct < 0.85f) col = new Color(0.17f, 0.13f, 0.22f);
-                        t.SetPixel(x, y, col);
-                    }
-                }
-            }
-        }
-
-        private static void DrawSilverBridge(Texture2D t, int w, int h)
-        {
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    if (x == 2 || x == w - 3 || (x > 2 && x < w - 3 && ((x + y) % 6 == 0 || (x - y + 32) % 6 == 0)))
-                        t.SetPixel(x, y, new Color(0.75f, 0.85f, 1f, 0.9f));
-                    else if (x > 2 && x < w - 3)
-                        t.SetPixel(x, y, new Color(0.25f, 0.3f, 0.45f, 0.5f));
-        }
-
-        private static void DrawPillarBarrier(Texture2D t, int w, int h)
-        {
-            for (int y = 0; y < h; y++)
-                for (int x = 2; x < w - 2; x++)
-                    t.SetPixel(x, y, (x > 4 && x < w - 5) ? new Color(0.85f, 0.98f, 1f, 0.95f) : new Color(0.45f, 0.75f, 1f, 0.55f));
-        }
-
-        private static void DrawCyanSibling(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, 16, 4, new Color(0.8f, 0.98f, 1f));
-            FillRect(t, 9, 6, 6, 8, new Color(0.35f, 0.9f, 1f));
-            FillRect(t, 10, 2, 2, 4, new Color(0.7f, 0.95f, 1f));
-            FillRect(t, 13, 2, 2, 4, new Color(0.7f, 0.95f, 1f));
-        }
-
-        private static void DrawPixieOrb(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 4, new Color(0.45f, 0.95f, 1f));
-            DrawCircle(t, w / 2, h / 2, 2, Color.white);
-        }
-
-        private static void DrawVoidConstruct(Texture2D t, int w, int h, bool horned)
-        {
-            DrawCircle(t, w / 2, 11, 7, new Color(0.28f, 0.12f, 0.45f));
-            if (horned)
-            {
-                FillRect(t, 6, 17, 2, 4, new Color(0.45f, 0.2f, 0.65f));
-                FillRect(t, 16, 17, 2, 4, new Color(0.45f, 0.2f, 0.65f));
-            }
-            FillRect(t, 8, 11, 2, 2, new Color(1f, 0.2f, 0.25f));
-            FillRect(t, 14, 11, 2, 2, new Color(1f, 0.2f, 0.25f));
-        }
-
-        private static void DrawSolarisBoss(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 16, new Color(0.95f, 0.35f, 0.1f));
-            DrawCircle(t, w / 2, h / 2, 11, new Color(1f, 0.78f, 0.2f));
-            FillRect(t, 16, 22, 16, 3, new Color(0.25f, 0.05f, 0.05f));
-        }
-
-        private static void DrawWeepingStarProj(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 5, new Color(0.35f, 0.92f, 1f, 0.85f));
-            DrawCircle(t, w / 2, h / 2, 3, Color.white);
-        }
-
-        private static void DrawEnemyEmber(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 4, new Color(1f, 0.3f, 0.15f));
-            DrawCircle(t, w / 2, h / 2, 2, new Color(1f, 0.9f, 0.35f));
-        }
-
-        private static void DrawStarNode(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 6, new Color(0.75f, 0.9f, 1f, 0.9f));
-            DrawCircle(t, w / 2, h / 2, 3, Color.white);
-        }
-
-        private static void DrawLavaFissure(Texture2D t, int w, int h)
-        {
-            for (int i = 4; i < w - 4; i++)
-            {
-                int y = h / 2 + Mathf.RoundToInt(Mathf.Sin(i * 0.4f) * 3f);
-                FillRect(t, i, y - 1, 2, 3, new Color(1f, 0.4f, 0.08f));
-                t.SetPixel(i, y, new Color(1f, 0.9f, 0.35f));
-            }
-        }
-
-        private static void DrawGoldChest(Texture2D t, int w, int h)
-        {
-            FillRect(t, 3, 3, w - 6, h - 6, new Color(0.85f, 0.65f, 0.15f));
-            FillRect(t, 5, 5, w - 10, h - 10, new Color(1f, 0.85f, 0.3f));
-        }
-
-        private static void DrawPrayerAltar(Texture2D t, int w, int h)
-        {
-            FillRect(t, 5, 3, w - 10, 14, new Color(0.45f, 0.45f, 0.6f));
-            DrawCircle(t, w / 2, 20, 5, new Color(0.8f, 0.55f, 1f));
-        }
-
-        private static void DrawRelicPedestal(Texture2D t, int w, int h)
-        {
-            FillRect(t, 5, 2, w - 10, 10, new Color(0.55f, 0.6f, 0.7f));
-            DrawCircle(t, w / 2, 17, 4, new Color(0.4f, 0.95f, 0.85f));
-        }
-
-        private static void DrawAscensionPortal(Texture2D t, int w, int h)
-        {
-            DrawCircle(t, w / 2, h / 2, 11, new Color(0.45f, 0.85f, 1f, 0.85f));
-            DrawCircle(t, w / 2, h / 2, 6, Color.white);
-        }
-
-        private static void DrawGem(Texture2D t, int w, int h, Color c) => DrawCircle(t, w / 2, h / 2, 4, c);
-
-        private static void DrawCircle(Texture2D t, int cx, int cy, int r, Color c)
-        {
-            for (int y = cy - r; y <= cy + r; y++)
-                for (int x = cx - r; x <= cx + r; x++)
-                    if (x >= 0 && x < t.width && y >= 0 && y < t.height && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
-                        t.SetPixel(x, y, c);
-        }
-
-        private static void FillRect(Texture2D t, int x0, int y0, int rw, int rh, Color c)
-        {
-            for (int y = y0; y < y0 + rh; y++)
-                for (int x = x0; x < x0 + rw; x++)
-                    if (x >= 0 && x < t.width && y >= 0 && y < t.height)
-                        t.SetPixel(x, y, c);
         }
 
         private static void EnsureDirectories()

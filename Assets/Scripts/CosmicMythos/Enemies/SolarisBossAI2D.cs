@@ -27,14 +27,17 @@ namespace CosmicMythos
         public float projectileDamage = 12f;
         public int radialProjectileCount = 12;
 
-        [Header("Phase 2 Visuals")]
+        [Header("Phase 2 Visuals & Star Safe Zones")]
         public Color phase2Tint = new Color(1f, 0.45f, 0.25f, 1f);
+        public GameObject starNodePrefab;
+        public float starRefreshInterval = 10f;
 
         private CosmicHealth _health;
         private SpriteRenderer _sr;
         private Transform _playerTarget;
         private Vector3 _arenaOrigin;
         private float _attackTimer;
+        private float _starRefreshTimer;
         private float _spiralAngleOffset;
         private bool _isPhase2;
 
@@ -52,6 +55,19 @@ namespace CosmicMythos
         {
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             if (player != null) _playerTarget = player.transform;
+
+            float totalScale = CosmicRunManager.GetScaledBossHealthMultiplier(out bool isFinalClimax);
+            if (totalScale > 1.01f && _health != null)
+            {
+                _health.maxHealth *= totalScale;
+                _health.currentHealth = _health.maxHealth;
+            }
+            if (isFinalClimax)
+            {
+                bossDisplayName += " — HEART OF ~";
+                phase1AttackInterval *= 0.85f;
+                phase2AttackInterval *= 0.85f;
+            }
 
             if (BossHealthBarUI.Instance != null)
             {
@@ -75,6 +91,17 @@ namespace CosmicMythos
             {
                 ExecuteBossPattern();
                 _attackTimer = _isPhase2 ? phase2AttackInterval : phase1AttackInterval;
+            }
+
+            if (_isPhase2 && starNodePrefab != null)
+            {
+                _starRefreshTimer -= Time.deltaTime;
+                if (_starRefreshTimer <= 0f)
+                {
+                    _starRefreshTimer = starRefreshInterval;
+                    Vector2 off = Random.insideUnitCircle.normalized * 2.3f;
+                    Instantiate(starNodePrefab, _arenaOrigin + (Vector3)off, Quaternion.identity);
+                }
             }
         }
 
@@ -100,6 +127,13 @@ namespace CosmicMythos
             if (darkness != null)
             {
                 darkness.SetDarknessActive(true);
+            }
+
+            if (starNodePrefab != null)
+            {
+                Instantiate(starNodePrefab, _arenaOrigin + Vector3.left * 2.4f, Quaternion.identity);
+                Instantiate(starNodePrefab, _arenaOrigin + Vector3.right * 2.4f, Quaternion.identity);
+                _starRefreshTimer = starRefreshInterval;
             }
         }
 

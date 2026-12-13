@@ -41,6 +41,18 @@ namespace CosmicMythos
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             if (player != null) _playerTarget = player.transform;
 
+            float totalScale = CosmicRunManager.GetScaledBossHealthMultiplier(out bool isFinalClimax);
+            if (totalScale > 1.01f && _health != null)
+            {
+                _health.maxHealth *= totalScale;
+                _health.currentHealth = _health.maxHealth;
+            }
+            if (isFinalClimax)
+            {
+                bossDisplayName += " — HEART OF ~";
+                attackInterval *= 0.85f;
+            }
+
             if (BossHealthBarUI.Instance != null)
             {
                 BossHealthBarUI.Instance.BindBoss(bossDisplayName, _health);

@@ -64,6 +64,7 @@ namespace CosmicMythos
             if (_ai != null)
             {
                 _ai.SetBaseTint(tint);
+                _ai.SetBaseScale(transform.localScale);
                 switch (trait)
                 {
                     case ChampionTrait.Crimson:

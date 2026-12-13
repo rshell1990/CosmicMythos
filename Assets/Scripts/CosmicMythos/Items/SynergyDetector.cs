@@ -56,6 +56,7 @@ namespace CosmicMythos
             bool hasProptosis = HasModule<ProptosisModule>();
             bool hasBoomerang = HasModule<BoomerangReturnModule>();
             bool hasVenom = HasModule<VenomTearModule>();
+            bool hasBlightCloud = HasModule<BlightCloudModule>();
             bool hasFear = HasModule<FearTearModule>();
             bool hasMagnet = HasModule<MagnetPullModule>();
             bool hasGodhead = HasModule<GodheadAuraModule>();

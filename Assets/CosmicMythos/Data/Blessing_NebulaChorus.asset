@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddbb9c1229cad5449a7649fb961bcf19, type: 3}
+  m_Name: Blessing_NebulaChorus
+  m_EditorClassIdentifier: 
+  blessingName: 
+  patronGod: 1
+  description: 
+  icon: {fileID: 0}
+  flatPowerBonus: 0
+  cadenceMultiplier: 1
+  velocityBonus: 0
+  reachBonus: 0
+  agilityBonus: 0
+  fortuneBonus: 0
+  bonusCharges: 0
+  chargedMultishotBonus: 0
+  extraProjectiles: 0
+  maxHealthBonus: 0
+  soulFireGranted: 0
+  voidAshGranted: 0
+  grantedModules: []

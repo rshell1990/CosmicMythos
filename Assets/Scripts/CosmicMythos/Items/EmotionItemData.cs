@@ -46,7 +46,13 @@ namespace CosmicMythos
         public bool grantsDoublePickupYield = false;
         public bool grantsPositiveCapsules = false;
         public bool grantsShopRestock = false;
+        public bool grantsLowHpRage = false;
+        public bool grantsDustPowerScaling = false;
+        public bool grantsDashRamming = false;
+        public bool grantsSecretRoomSense = false;
         public int extraLives = 0;
+        public int sparksOnPickup = 0;
+        public int keysOnPickup = 0;
 
         [Header("Familiars (Orbital, Trailing Shooter & Swarm)")]
         public bool grantsOrbitalFamiliar = false;

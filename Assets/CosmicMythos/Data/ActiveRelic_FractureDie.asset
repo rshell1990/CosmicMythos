@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d0348775b9d5fe49ae01732cba15517, type: 3}
+  m_Name: ActiveRelic_FractureDie
+  m_EditorClassIdentifier: 
+  relicName: The D20 Shard
+  description: Rerolls loose pickups in the room into random drops and chests.
+  icon: {fileID: -1489285453525135595, guid: 77283c16c5394d14cb01c11a7ea36e27, type: 3}
+  worldPickupPrefab: {fileID: 8875214475684798784, guid: 60e3cc452000a3b4e91d671af3c7733a,
+    type: 3}
+  chargeMode: 0
+  maxChargeRequirement: 4
+  effectType: 9
+  effectPower: 45
+  effectRadius: 6
+  effectVFXPrefab: {fileID: 0}
+  summonPrefab: {fileID: 0}
+  d20PickupPool:
+  - {fileID: 5231035084034949141, guid: 31b18bd5c4d6e7340872f3f190ceb772, type: 3}
+  - {fileID: 4954023719171600792, guid: 91fbe7e5b6aa7414db3f2039c57afaf1, type: 3}
+  - {fileID: 6116762196866963218, guid: b24d55c656ff7c04eb69176b0b89dff7, type: 3}
+  - {fileID: 4431958441501966877, guid: bc35db10e7d4e6446b0861591706c47f, type: 3}
+  - {fileID: 5049747494548526364, guid: 95abe40b76f96c14a83246c1da5498b0, type: 3}
+  - {fileID: 2843792774328922997, guid: a2b14ff015d00014a88ef2b1736159d1, type: 3}
+  - {fileID: 2045486487113299838, guid: 26522c35198bcfc4783c837341609c4f, type: 3}
+  - {fileID: 8447349156399359749, guid: 91641ef3dc2d6e446b8d831d33475c93, type: 3}
+  - {fileID: 3410359449048874761, guid: 3c501252ccef4c840877d86ee5469c2a, type: 3}
+  - {fileID: 8623810823730838354, guid: f4aab4685ce63744581e97e94b8f9a4e, type: 3}
+  - {fileID: 6736684026073503498, guid: 6d7eeb52ded806b4fbcfadec672e6990, type: 3}
+  - {fileID: 9202048616274146928, guid: e2acee7f4023a8b4fafa4c8478c958be, type: 3}
+  - {fileID: 675246621580143923, guid: 70e9dc30149ec034abd06f99ef74205f, type: 3}
+  - {fileID: 4073642948399519974, guid: fb3df5202eaa9c348a672aa54b95760b, type: 3}

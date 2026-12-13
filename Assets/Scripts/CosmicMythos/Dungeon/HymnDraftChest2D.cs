@@ -58,11 +58,15 @@ namespace CosmicMythos
         {
             if (_isOpened || _targetDeck == null || availableHymnPool.Count == 0) return;
 
-            _rolledChoices = availableHymnPool
-                .Where(h => h != null)
-                .OrderBy(_ => Random.value)
-                .Take(Mathf.Min(choicesToOffer, availableHymnPool.Count))
-                .ToList();
+            var validPool = availableHymnPool.Where(h => h != null).Distinct().ToList();
+            var unowned = validPool.Where(h => !_targetDeck.HasHymnOrUpgrade(h)).OrderBy(_ => Random.value).ToList();
+            var upgradeable = validPool.Where(h => h.upgradedVersion != null && _targetDeck.FindSlotIndex(h) >= 0).OrderBy(_ => Random.value).ToList();
+            var fallback = validPool.OrderBy(_ => Random.value).ToList();
+
+            _rolledChoices = new List<HymnAttackData>();
+            AddDistinctChoices(unowned);
+            AddDistinctChoices(upgradeable);
+            AddDistinctChoices(fallback);
 
             if (_rolledChoices.Count == 0) return;
 
@@ -122,8 +126,23 @@ namespace CosmicMythos
             }
         }
 
+        private void AddDistinctChoices(List<HymnAttackData> source)
+        {
+            for (int i = 0; i < source.Count && _rolledChoices.Count < choicesToOffer; i++)
+            {
+                if (!_rolledChoices.Contains(source[i]))
+                {
+                    _rolledChoices.Add(source[i]);
+                }
+            }
+        }
+
         private void SelectHymn(HymnAttackData chosenHymn)
         {
+            bool ascended = chosenHymn != null
+                && chosenHymn.upgradedVersion != null
+                && _targetDeck.FindSlotIndex(chosenHymn) >= 0;
+
             _targetDeck.AddHymn(chosenHymn);
             _isOpened = true;
             InteractionPromptHUD.Instance?.HidePrompt(this);
@@ -132,7 +151,18 @@ namespace CosmicMythos
 
             if (CosmicModalUIController.Instance != null && chosenHymn != null)
             {
-                CosmicModalUIController.Instance.ShowPickupBanner(chosenHymn.hymnName, chosenHymn.description);
+                if (ascended)
+                {
+                    CosmicAudioManager.Instance?.PlaySoulFire();
+                    CosmicModalUIController.Instance.ShowPickupBanner(
+                        $"HYMN ASCENDED: {chosenHymn.upgradedVersion.hymnName}",
+                        $"Upgraded {chosenHymn.hymnName} into its stronger form!"
+                    );
+                }
+                else
+                {
+                    CosmicModalUIController.Instance.ShowPickupBanner(chosenHymn.hymnName, chosenHymn.description);
+                }
             }
 
             if (TryGetComponent(out Collider2D col)) col.enabled = false;

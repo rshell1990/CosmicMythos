@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab8bd22663e306f4ea31f05a59845283, type: 3}
+  m_Name: Sibling_Life
+  m_EditorClassIdentifier: 
+  siblingName: Life
+  aspect: 1
+  loreTagline: "Cracking Rage \u2014 high power and solar flares."
+  characterTint: {r: 1, g: 0.72, b: 0.52, a: 1}
+  startingMaxHealth: 120
+  startingSoulFire: 0
+  basePower: 30
+  baseCadence: 1.05
+  baseVelocity: 16
+  baseReach: 9.5
+  baseMoveSpeed: 7.8
+  baseAgility: 1.05
+  baseBonusCharges: 0
+  starterHymn: {fileID: 11400000, guid: ee76601736d369e4a8de619482c4bbb7, type: 2}
+  extraStartingHymns:
+  - {fileID: 11400000, guid: 29c53a295220d80448a3098163b50ae2, type: 2}
+  startingRelics:
+  - {fileID: 11400000, guid: fec169a82fa50564c8b4158b8a9c5b52, type: 2}
+  startingPixie: {fileID: 11400000, guid: 5a4e6e6b9c65cb841a3d9e473c0e5a89, type: 2}
+  startingActiveRelic: {fileID: 11400000, guid: 45ed7ca0518ee9c46af1c7f467ab0261,
+    type: 2}
+  startingEcho: {fileID: 11400000, guid: 38490b55971020c4fa600e9120f3bc37, type: 2}

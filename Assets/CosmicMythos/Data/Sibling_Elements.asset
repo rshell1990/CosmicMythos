@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab8bd22663e306f4ea31f05a59845283, type: 3}
+  m_Name: Sibling_Elements
+  m_EditorClassIdentifier: 
+  siblingName: Elements
+  aspect: 3
+  loreTagline: "Symphony of Reverence \u2014 rapid cadence & extra charges."
+  characterTint: {r: 0.62, g: 0.95, b: 0.72, a: 1}
+  startingMaxHealth: 90
+  startingSoulFire: 25
+  basePower: 22
+  baseCadence: 1.25
+  baseVelocity: 16
+  baseReach: 10.5
+  baseMoveSpeed: 7.6
+  baseAgility: 1
+  baseBonusCharges: 1
+  starterHymn: {fileID: 11400000, guid: ee76601736d369e4a8de619482c4bbb7, type: 2}
+  extraStartingHymns:
+  - {fileID: 11400000, guid: b06953bb21dccba40884abb5dee9599d, type: 2}
+  startingRelics:
+  - {fileID: 11400000, guid: f402072fc05e9a049baf28cd974f2b9e, type: 2}
+  startingPixie: {fileID: 11400000, guid: 8101844d184b3a84f8eece25d626fe1f, type: 2}
+  startingActiveRelic: {fileID: 11400000, guid: 45ed7ca0518ee9c46af1c7f467ab0261,
+    type: 2}
+  startingEcho: {fileID: 11400000, guid: c5693f9c01eeee64eac81589aa062816, type: 2}

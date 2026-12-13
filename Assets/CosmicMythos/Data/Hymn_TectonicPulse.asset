@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 572eef9afc8930c47a2b413143132168, type: 3}
+  m_Name: Hymn_TectonicPulse
+  m_EditorClassIdentifier: 
+  hymnName: Tectonic Pulse
+  description: Rapid cosmic shockwave nova around you; Elements & Death devotion.
+  cardArt: {fileID: -1435113850905831147, guid: aae7eeb5210bdd848b8797137669c58d,
+    type: 3}
+  upgradedVersion: {fileID: 11400000, guid: 4ce23da2ac6e2a045ab7f9085af269b5, type: 2}
+  devotionGrants:
+  - god: 3
+    amount: 1
+  - god: 2
+    amount: 1
+  powerMultiplier: 1.95
+  baseRecastDelay: 0.36
+  velocityMultiplier: 1
+  reachMultiplier: 1
+  baseProjectilesPerCast: 2
+  spreadAngle: 16
+  maxCharges: 3
+  chargeRechargeTime: 2.1
+  castStyle: 2
+  beamTint: {r: 0.62, g: 0.92, b: 1, a: 0.92}
+  projectilePrefab: {fileID: 7218857118734316702, guid: 964b5c58465a02b4c8ba5d54a42af47e,
+    type: 3}

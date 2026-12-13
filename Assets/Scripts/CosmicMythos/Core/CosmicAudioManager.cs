@@ -19,6 +19,11 @@ namespace CosmicMythos
         private AudioSource _sfxSource;
         private AudioSource _ambienceSource;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly Dictionary<GodAspect, AudioClip> _floorMusicClips = new Dictionary<GodAspect, AudioClip>();
+        private AudioClip _bossMusicClip;
+        private GodAspect _activeFloorGod = GodAspect.Life;
+        private bool _isBossMusicActive;
+        private float _musicFadeIn = 1f;
         private float _lastTearTime;
         private float _lastHitTime;
         private bool _ambienceMuted;
@@ -42,8 +47,8 @@ namespace CosmicMythos
             _ambienceSource.volume = ambienceVolume;
 
             GenerateClips();
-            _ambienceSource.clip = CreateAmbientDroneClip("AMB_CosmicSpace", 6.0f);
-            _ambienceSource.Play();
+            GenerateMusicThemes();
+            ApplyActiveMusicClip();
         }
 
         private void Update()
@@ -53,6 +58,42 @@ namespace CosmicMythos
                 _ambienceMuted = !_ambienceMuted;
                 _ambienceSource.mute = _ambienceMuted;
             }
+
+            if (_ambienceSource != null && _musicFadeIn < 1f)
+            {
+                _musicFadeIn = Mathf.MoveTowards(_musicFadeIn, 1f, Time.unscaledDeltaTime * 1.4f);
+                _ambienceSource.volume = ambienceVolume * (_isBossMusicActive ? 1.25f : 1f) * _musicFadeIn;
+            }
+        }
+
+        public void SetFloorTheme(GodAspect god)
+        {
+            _activeFloorGod = god == GodAspect.None ? GodAspect.Life : god;
+            _isBossMusicActive = false;
+            ApplyActiveMusicClip();
+        }
+
+        public void SetBossMusicActive(bool active)
+        {
+            if (_isBossMusicActive == active) return;
+            _isBossMusicActive = active;
+            ApplyActiveMusicClip();
+        }
+
+        private void ApplyActiveMusicClip()
+        {
+            if (_ambienceSource == null) return;
+
+            AudioClip target = _isBossMusicActive
+                ? _bossMusicClip
+                : (_floorMusicClips.TryGetValue(_activeFloorGod, out AudioClip floorClip) ? floorClip : _bossMusicClip);
+
+            if (target == null || _ambienceSource.clip == target) return;
+
+            _ambienceSource.clip = target;
+            _musicFadeIn = 0.05f;
+            _ambienceSource.volume = ambienceVolume * _musicFadeIn;
+            _ambienceSource.Play();
         }
 
         private void GenerateClips()
@@ -146,22 +187,75 @@ namespace CosmicMythos
             return clip;
         }
 
-        private static AudioClip CreateAmbientDroneClip(string name, float duration)
+        private void GenerateMusicThemes()
+        {
+            _floorMusicClips[GodAspect.Life] = CreateThemeLoopClip(
+                "MUS_Life", 4.8f,
+                new[] { 146.83f, 185.00f, 220.00f, 246.94f, 293.66f, 220.00f, 185.00f, 164.81f },
+                bassHz: 73.42f, intensity: 0.28f, isBoss: false);
+
+            _floorMusicClips[GodAspect.Death] = CreateThemeLoopClip(
+                "MUS_Death", 5.6f,
+                new[] { 146.83f, 174.61f, 220.00f, 233.08f, 220.00f, 174.61f, 164.81f, 146.83f },
+                bassHz: 73.42f, intensity: 0.24f, isBoss: false);
+
+            _floorMusicClips[GodAspect.Elements] = CreateThemeLoopClip(
+                "MUS_Elements", 4.4f,
+                new[] { 130.81f, 155.56f, 196.00f, 220.00f, 233.08f, 196.00f, 174.61f, 146.83f },
+                bassHz: 65.41f, intensity: 0.34f, isBoss: false);
+
+            _floorMusicClips[GodAspect.Fate] = CreateThemeLoopClip(
+                "MUS_Fate", 4.0f,
+                new[] { 164.81f, 174.61f, 207.65f, 246.94f, 329.63f, 246.94f, 207.65f, 174.61f },
+                bassHz: 82.41f, intensity: 0.32f, isBoss: false);
+
+            _floorMusicClips[GodAspect.Dreams] = CreateThemeLoopClip(
+                "MUS_Dreams", 5.2f,
+                new[] { 174.61f, 220.00f, 246.94f, 277.18f, 293.66f, 246.94f, 220.00f, 196.00f },
+                bassHz: 87.31f, intensity: 0.26f, isBoss: false);
+
+            _bossMusicClip = CreateThemeLoopClip(
+                "MUS_BossGuardian", 3.2f,
+                new[] { 146.83f, 174.61f, 207.65f, 220.00f, 293.66f, 261.63f, 207.65f, 174.61f },
+                bassHz: 73.42f, intensity: 0.62f, isBoss: true);
+        }
+
+        private static AudioClip CreateThemeLoopClip(
+            string name,
+            float duration,
+            float[] notes,
+            float bassHz,
+            float intensity,
+            bool isBoss)
         {
             const int sampleRate = 22050;
             int samples = Mathf.Max(1, Mathf.RoundToInt(sampleRate * duration));
             float[] data = new float[samples];
+            float arpPhase = 0f;
+            float bassPhase = 0f;
+            int stepCount = notes.Length;
 
-            // Loop-aligned low cosmic fifth/octave harmonics
-            float baseHz = 73.42f; // D2
             for (int i = 0; i < samples; i++)
             {
                 float t = (float)i / sampleRate;
-                float swell = 0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * (t / duration));
-                float d2 = Mathf.Sin(2f * Mathf.PI * baseHz * t) * 0.45f;
-                float a2 = Mathf.Sin(2f * Mathf.PI * (baseHz * 1.5f) * t) * 0.25f;
-                float d3 = Mathf.Sin(2f * Mathf.PI * (baseHz * 2.0f) * t) * 0.15f;
-                data[i] = (d2 + a2 + d3) * swell * 0.4f;
+                float norm = (float)i / samples;
+                float stepPos = norm * stepCount;
+                int stepIdx = Mathf.Min(stepCount - 1, Mathf.FloorToInt(stepPos));
+                float stepFrac = stepPos - stepIdx;
+
+                float noteHz = notes[stepIdx];
+                arpPhase += (2f * Mathf.PI * noteHz) / sampleRate;
+                float pulseSpeed = isBoss ? 4f : 2f;
+                float subFrac = (stepFrac * pulseSpeed) % 1f;
+                float noteEnv = Mathf.Clamp01(subFrac * 14f) * Mathf.Exp(-subFrac * (isBoss ? 4.5f : 3.0f));
+                float arpWave = Mathf.Sin(arpPhase);
+                if (isBoss) arpWave = Mathf.Clamp(arpWave * 1.45f, -0.85f, 0.85f);
+
+                bassPhase += (2f * Mathf.PI * bassHz) / sampleRate;
+                float bassPulse = isBoss ? (0.55f + 0.45f * Mathf.Sin(2f * Mathf.PI * (norm * 16f))) : (0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * norm));
+                float bassWave = Mathf.Sin(bassPhase) * 0.48f + Mathf.Sin(bassPhase * 1.5f) * 0.22f;
+
+                data[i] = (bassWave * bassPulse + arpWave * noteEnv * intensity) * 0.42f;
             }
 
             AudioClip clip = AudioClip.Create(name, samples, 1, sampleRate, false);

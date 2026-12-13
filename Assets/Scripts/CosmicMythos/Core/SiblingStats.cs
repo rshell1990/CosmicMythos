@@ -42,6 +42,7 @@ namespace CosmicMythos
         public int ExtraProjectiles { get; private set; }
         public int SplitGenerations { get; private set; }
         public bool IsCrownActive { get; private set; }
+        public bool IsBabylonRageActive { get; private set; }
 
         // Derived Dash Properties from Agility
         public float DashSpeed => 18f * Mathf.Sqrt(Mathf.Max(0.25f, Agility));
@@ -53,28 +54,40 @@ namespace CosmicMythos
         private SiblingInventory _inventory;
         private PixieHolder _pixieHolder;
         private CosmicHealth _health;
+        private RunCurrencyWallet _wallet;
 
         private void Awake()
         {
             _inventory = GetComponent<SiblingInventory>();
             _pixieHolder = GetComponent<PixieHolder>();
             _health = GetComponent<CosmicHealth>();
+            _wallet = GetComponent<RunCurrencyWallet>();
             RecalculateStats();
         }
 
         private void OnEnable()
         {
             if (_health != null) _health.onHealthChanged.AddListener(OnHealthChanged);
+            if (_wallet != null) _wallet.OnCurrencyChanged += OnWalletChanged;
         }
 
         private void OnDisable()
         {
             if (_health != null) _health.onHealthChanged.RemoveListener(OnHealthChanged);
+            if (_wallet != null) _wallet.OnCurrencyChanged -= OnWalletChanged;
         }
 
         private void OnHealthChanged(float current, float max)
         {
-            if (_inventory != null && _inventory.HasFullLifePowerCrown)
+            if (_inventory != null && (_inventory.HasFullLifePowerCrown || _inventory.HasLowHpRage))
+            {
+                RecalculateStats();
+            }
+        }
+
+        private void OnWalletChanged()
+        {
+            if (_inventory != null && _inventory.HasDustPowerScaling)
             {
                 RecalculateStats();
             }
@@ -155,6 +168,22 @@ namespace CosmicMythos
             if (IsCrownActive)
             {
                 powerMult *= 1.65f;
+            }
+
+            IsBabylonRageActive = _inventory != null
+                && _inventory.HasLowHpRage
+                && _health != null
+                && _health.currentHealth <= Mathf.Max(30f, _health.maxHealth * 0.34f);
+            if (IsBabylonRageActive)
+            {
+                flatPower += 6f;
+                powerMult *= 1.25f;
+                moveSpeed += 1.5f;
+            }
+
+            if (_inventory != null && _inventory.HasDustPowerScaling && _wallet != null)
+            {
+                flatPower += _wallet.cosmicDust * 0.25f;
             }
 
             Power = Mathf.Max(1f, flatPower * powerMult);

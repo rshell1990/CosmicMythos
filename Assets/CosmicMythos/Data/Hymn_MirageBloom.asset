@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 572eef9afc8930c47a2b413143132168, type: 3}
+  m_Name: Hymn_MirageBloom
+  m_EditorClassIdentifier: 
+  hymnName: Mirage Bloom
+  description: Wide astral bloom granting Dreams devotion.
+  cardArt: {fileID: 8511967510083971372, guid: 228a5a78f001bd24197107fc39907b7c, type: 3}
+  upgradedVersion: {fileID: 11400000, guid: 6c1cc7350efc78a469900ee9acc6d479, type: 2}
+  devotionGrants:
+  - god: 5
+    amount: 2
+  powerMultiplier: 1.15
+  baseRecastDelay: 0.35
+  velocityMultiplier: 1
+  reachMultiplier: 1
+  baseProjectilesPerCast: 6
+  spreadAngle: 16
+  maxCharges: 4
+  chargeRechargeTime: 1.8
+  castStyle: 0
+  beamTint: {r: 1, g: 0.86, b: 0.32, a: 0.92}
+  projectilePrefab: {fileID: 7218857118734316702, guid: 964b5c58465a02b4c8ba5d54a42af47e,
+    type: 3}

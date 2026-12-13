@@ -61,6 +61,13 @@ namespace CosmicMythos
             }
         }
 
+        public void EquipActiveRelic(ActiveRelicData newRelic)
+        {
+            if (newRelic == null) return;
+            equippedActiveRelic = newRelic;
+            currentCharge = newRelic.maxChargeRequirement;
+        }
+
         public void EquipActiveRelic(ActiveRelicData newRelic, Vector3 swapDropPosition)
         {
             if (newRelic == null) return;
@@ -76,10 +83,18 @@ namespace CosmicMythos
                 }
             }
 
-            equippedActiveRelic = newRelic;
-            currentCharge = newRelic.maxChargeRequirement;
-
+            EquipActiveRelic(newRelic);
             CosmicModalUIController.Instance?.ShowPickupBanner(newRelic.relicName, newRelic.description);
+        }
+
+        public bool TryRechargeFromBattery(float amount, bool fullRecharge)
+        {
+            if (equippedActiveRelic == null) return false;
+            float cap = EffectiveMaxCharge;
+            if (currentCharge >= cap - 0.01f) return false;
+
+            currentCharge = fullRecharge ? cap : Mathf.Min(cap, currentCharge + amount);
+            return true;
         }
 
         private void TriggerActiveRelic()
@@ -232,13 +247,23 @@ namespace CosmicMythos
 
         private void RerollNearbyPedestals2D()
         {
-            const float radius = 16f;
+            int rerolled = RerollPedestalsInRange(transform.position, 16f);
+
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                "Die of the Mother",
+                rerolled > 0 ? $"Rerolled {rerolled} pedestal(s) in the chamber!" : "No pedestals nearby to reroll."
+            );
+        }
+
+        public static int RerollPedestalsInRange(Vector3 center, float radius)
+        {
             int rerolled = 0;
 
             RelicWorldPickup2D[] relics = FindObjectsByType<RelicWorldPickup2D>(FindObjectsSortMode.None);
             for (int i = 0; i < relics.Length; i++)
             {
-                if (Vector2.Distance(transform.position, relics[i].transform.position) <= radius)
+                if (relics[i] != null && Vector2.Distance(center, relics[i].transform.position) <= radius)
                 {
                     relics[i].RerollRelic();
                     rerolled++;
@@ -248,7 +273,7 @@ namespace CosmicMythos
             ShopPedestalVending2D[] shopStalls = FindObjectsByType<ShopPedestalVending2D>(FindObjectsSortMode.None);
             for (int i = 0; i < shopStalls.Length; i++)
             {
-                if (Vector2.Distance(transform.position, shopStalls[i].transform.position) <= radius)
+                if (shopStalls[i] != null && Vector2.Distance(center, shopStalls[i].transform.position) <= radius)
                 {
                     shopStalls[i].StockPedestal();
                     CosmicVFXSpawner.Instance?.SpawnHitSparks(shopStalls[i].transform.position, Color.cyan);
@@ -256,11 +281,7 @@ namespace CosmicMythos
                 }
             }
 
-            CosmicAudioManager.Instance?.PlaySoulFire();
-            CosmicModalUIController.Instance?.ShowPickupBanner(
-                "Die of the Mother",
-                rerolled > 0 ? $"Rerolled {rerolled} pedestal(s) in the chamber!" : "No pedestals nearby to reroll."
-            );
+            return rerolled;
         }
 
         private void ConjureWispSwarm2D(ActiveRelicData relic)
@@ -325,14 +346,26 @@ namespace CosmicMythos
                 return;
             }
 
-            const float radius = 16f;
+            int count = RerollLoosePickupsInRange(transform.position, 16f, relic.d20PickupPool);
+            CosmicAudioManager.Instance?.PlaySoulFire();
+            CosmicModalUIController.Instance?.ShowPickupBanner(
+                "The D20 Shard",
+                count > 0 ? $"Transmuted {count} drop(s) in the chamber!" : "No loose drops nearby to reroll."
+            );
+        }
+
+        public static int RerollLoosePickupsInRange(Vector3 center, float radius, List<GameObject> pickupPool)
+        {
+            if (pickupPool == null || pickupPool.Count == 0) return 0;
+
             List<GameObject> toReplace = new List<GameObject>();
-            CollectPickupsInRange<CurrencyWorldPickup2D>(radius, toReplace);
-            CollectPickupsInRange<HealthPickup2D>(radius, toReplace);
-            CollectPickupsInRange<SoulFirePickup2D>(radius, toReplace);
-            CollectPickupsInRange<VoidAshPickup2D>(radius, toReplace);
-            CollectPickupsInRange<EchoWorldPickup2D>(radius, toReplace);
-            CollectPickupsInRange<CapsuleWorldPickup2D>(radius, toReplace);
+            CollectPickupsInRange<CurrencyWorldPickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<HealthPickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<SoulFirePickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<VoidAshPickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<AstralBatteryPickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<EchoWorldPickup2D>(center, radius, toReplace);
+            CollectPickupsInRange<CapsuleWorldPickup2D>(center, radius, toReplace);
 
             for (int i = 0; i < toReplace.Count; i++)
             {
@@ -342,7 +375,7 @@ namespace CosmicMythos
                 Transform parent = oldObj.transform.parent;
                 Destroy(oldObj);
 
-                GameObject nextPrefab = relic.d20PickupPool[Random.Range(0, relic.d20PickupPool.Count)];
+                GameObject nextPrefab = pickupPool[Random.Range(0, pickupPool.Count)];
                 if (nextPrefab != null)
                 {
                     Instantiate(nextPrefab, pos, Quaternion.identity, parent);
@@ -350,19 +383,15 @@ namespace CosmicMythos
                 }
             }
 
-            CosmicAudioManager.Instance?.PlaySoulFire();
-            CosmicModalUIController.Instance?.ShowPickupBanner(
-                "The D20 Shard",
-                toReplace.Count > 0 ? $"Transmuted {toReplace.Count} drop(s) in the chamber!" : "No loose drops nearby to reroll."
-            );
+            return toReplace.Count;
         }
 
-        private void CollectPickupsInRange<T>(float radius, List<GameObject> results) where T : Component
+        private static void CollectPickupsInRange<T>(Vector3 center, float radius, List<GameObject> results) where T : Component
         {
             T[] found = FindObjectsByType<T>(FindObjectsSortMode.None);
             for (int i = 0; i < found.Length; i++)
             {
-                if (found[i] != null && Vector2.Distance(transform.position, found[i].transform.position) <= radius)
+                if (found[i] != null && Vector2.Distance(center, found[i].transform.position) <= radius)
                 {
                     results.Add(found[i].gameObject);
                 }

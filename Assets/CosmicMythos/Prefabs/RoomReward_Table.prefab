@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5944241284104997617
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 456275337155199363}
+  - component: {fileID: 5569477356205311167}
+  m_Layer: 0
+  m_Name: RoomReward_Table
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &456275337155199363
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5944241284104997617}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5569477356205311167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5944241284104997617}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 644c0bbc32626bd418d5850e3483ec98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  rewardEntries:
+  - label: Cosmic Dust
+    prefab: {fileID: 5231035084034949141, guid: 31b18bd5c4d6e7340872f3f190ceb772,
+      type: 3}
+    weight: 2.4
+  - label: Red Heart
+    prefab: {fileID: 4954023719171600792, guid: 91fbe7e5b6aa7414db3f2039c57afaf1,
+      type: 3}
+    weight: 1.3
+  - label: Soul Fire
+    prefab: {fileID: 6116762196866963218, guid: b24d55c656ff7c04eb69176b0b89dff7,
+      type: 3}
+    weight: 0.85
+  - label: Void Ash
+    prefab: {fileID: 4431958441501966877, guid: bc35db10e7d4e6446b0861591706c47f,
+      type: 3}
+    weight: 0.45
+  - label: Astral Key
+    prefab: {fileID: 2843792774328922997, guid: a2b14ff015d00014a88ef2b1736159d1,
+      type: 3}
+    weight: 0.7
+  - label: Shatter Spark
+    prefab: {fileID: 2045486487113299838, guid: 26522c35198bcfc4783c837341609c4f,
+      type: 3}
+    weight: 0.8
+  - label: Golden Chest
+    prefab: {fileID: 9202048616274146928, guid: e2acee7f4023a8b4fafa4c8478c958be,
+      type: 3}
+    weight: 0.45
+  - label: Cosmic Chest
+    prefab: {fileID: 675246621580143923, guid: 70e9dc30149ec034abd06f99ef74205f, type: 3}
+    weight: 0.45
+  - label: Crimson Chest
+    prefab: {fileID: 4073642948399519974, guid: fb3df5202eaa9c348a672aa54b95760b,
+      type: 3}
+    weight: 0.35
+  - label: Starlight Cell
+    prefab: {fileID: 5049747494548526364, guid: 95abe40b76f96c14a83246c1da5498b0,
+      type: 3}
+    weight: 0.55
+  - label: Golden Key
+    prefab: {fileID: 8447349156399359749, guid: 91641ef3dc2d6e446b8d831d33475c93,
+      type: 3}
+    weight: 0.2
+  - label: Golden Spark
+    prefab: {fileID: 3410359449048874761, guid: 3c501252ccef4c840877d86ee5469c2a,
+      type: 3}
+    weight: 0.2
+  echoWorldPickupPrefab: {fileID: 8623810823730838354, guid: f4aab4685ce63744581e97e94b8f9a4e,
+    type: 3}
+  echoPool:
+  - {fileID: 11400000, guid: 0b2fbbebc600beb42803daedda9e98e5, type: 2}
+  - {fileID: 11400000, guid: 38490b55971020c4fa600e9120f3bc37, type: 2}
+  - {fileID: 11400000, guid: fdd81a7ccd24fa74584e704ab35005fa, type: 2}
+  - {fileID: 11400000, guid: c5693f9c01eeee64eac81589aa062816, type: 2}
+  - {fileID: 11400000, guid: 47fb3215484eca94881ad340257d967d, type: 2}
+  - {fileID: 11400000, guid: ff8271fd6251b99488a070ee10bc93a5, type: 2}
+  - {fileID: 11400000, guid: 4c79de2a1e318934398f0299135b1602, type: 2}
+  - {fileID: 11400000, guid: dc37bec83b41db04992fa8f58f4d9d30, type: 2}
+  - {fileID: 11400000, guid: 956ff413c00f58849b9b37fdd93b9e45, type: 2}
+  echoWeight: 0.6
+  pixieWorldPickupPrefab: {fileID: 7824240434460693305, guid: 98ccb70f2b0f4484ebd10b5bff628ebc,
+    type: 3}
+  pixiePool:
+  - {fileID: 11400000, guid: 8101844d184b3a84f8eece25d626fe1f, type: 2}
+  - {fileID: 11400000, guid: 91640c84675def4468ec5347259e2f77, type: 2}
+  - {fileID: 11400000, guid: 5a4e6e6b9c65cb841a3d9e473c0e5a89, type: 2}
+  - {fileID: 11400000, guid: 69035f3a368be0c4da4d7aa5aa399ac6, type: 2}
+  - {fileID: 11400000, guid: dab58006301cf334ca7301e15f950016, type: 2}
+  - {fileID: 11400000, guid: 5f4d5c0cc67128347a63a9dfbfd00112, type: 2}
+  - {fileID: 11400000, guid: 18772af2d67fba744b09dae25e5502eb, type: 2}
+  pixieWeight: 0.35
+  emptyRoomChance: 0.12

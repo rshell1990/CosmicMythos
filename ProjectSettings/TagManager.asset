@@ -5,6 +5,8 @@ TagManager:
   serializedVersion: 3
   tags:
   - TutorialRequirement
+  - Enemy
+  - Environment
   layers:
   - Default
   - TransparentFX

@@ -213,16 +213,23 @@ namespace CosmicMythos
                 Destroy(child.gameObject);
             }
 
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            HymnDeckController playerDeck = player != null ? player.GetComponent<HymnDeckController>() : null;
+
             foreach (HymnAttackData hymn in choices)
             {
                 HymnAttackData choice = hymn;
                 GameObject cardObj = Instantiate(draftCardPrefab, draftCardContainer);
+                bool canAscend = playerDeck != null && choice.upgradedVersion != null && playerDeck.FindSlotIndex(choice) >= 0;
 
                 Image art = cardObj.transform.Find("CardArt")?.GetComponent<Image>();
                 if (art != null && choice.cardArt != null) art.sprite = choice.cardArt;
 
                 TextMeshProUGUI title = cardObj.transform.Find("TitleText")?.GetComponent<TextMeshProUGUI>();
-                if (title != null) title.text = choice.hymnName;
+                if (title != null)
+                {
+                    title.text = canAscend ? $"{choice.hymnName} [ASCEND]" : choice.hymnName;
+                }
 
                 TextMeshProUGUI stats = cardObj.transform.Find("MultiplierText")?.GetComponent<TextMeshProUGUI>();
                 if (stats != null)
@@ -369,9 +376,10 @@ namespace CosmicMythos
                 : "Floor 1";
 
             string crownTag = stats.IsCrownActive ? " [CROWN 1.65x]" : string.Empty;
+            string babylonTag = stats.IsBabylonRageActive ? " [CRACKED SUN]" : string.Empty;
             string statsSummary =
                 $"{floorInfo}\n\n" +
-                $"Power: {stats.Power:F1}{crownTag}\n" +
+                $"Power: {stats.Power:F1}{crownTag}{babylonTag}\n" +
                 $"Cadence: {stats.Cadence:F2}x\n" +
                 $"Velocity: {stats.Velocity:F1}\n" +
                 $"Reach: {stats.Reach:F1}\n" +
@@ -519,6 +527,12 @@ namespace CosmicMythos
                 if (charData == null) continue;
 
                 GameObject btnObj = Instantiate(characterButtonPrefab, characterListContainer);
+                Image portrait = btnObj.transform.Find("Portrait")?.GetComponent<Image>();
+                if (portrait != null)
+                {
+                    portrait.sprite = charData.characterSprite;
+                    portrait.color = charData.characterSprite != null ? Color.white : charData.characterTint;
+                }
                 TextMeshProUGUI label = btnObj.GetComponentInChildren<TextMeshProUGUI>();
                 if (label != null)
                 {

@@ -4,5 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/CosmicMythos_2DPrototype.unity
+    guid: e7016777c81c99346a20aadf46fd56e3
   m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

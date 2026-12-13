@@ -31,6 +31,29 @@ namespace CosmicMythos
 
         public float EnemyHealthLoopMultiplier => 1f + victoryLapCount * 0.45f;
 
+        /// <summary>
+        /// Computes floor-scaled boss HP multiplier and reports whether the current floor
+        /// is the final Heart of ~ climax floor for the active cycle.
+        /// </summary>
+        public static float GetScaledBossHealthMultiplier(out bool isFinalClimax)
+        {
+            CosmicRunManager mgr = Instance;
+            int floor = mgr != null ? mgr.currentFloor : 1;
+            float loopScale = mgr != null ? mgr.EnemyHealthLoopMultiplier : 1f;
+            isFinalClimax = mgr != null && mgr.currentFloor >= mgr.maxFloorsPerRun;
+            float floorScale = 1f + Mathf.Max(0, floor - 1) * 0.14f;
+            if (isFinalClimax) floorScale *= 1.25f;
+            return floorScale * loopScale;
+        }
+
+        public static float GetScaledStandardEnemyHealthMultiplier()
+        {
+            CosmicRunManager mgr = Instance;
+            int floor = mgr != null ? mgr.currentFloor : 1;
+            float loopScale = mgr != null ? mgr.EnemyHealthLoopMultiplier : 1f;
+            return (1f + Mathf.Max(0, floor - 1) * 0.12f) * loopScale;
+        }
+
         [Header("Run Telemetry")]
         public float runElapsedSeconds = 0f;
         public int roomsCleared = 0;
@@ -138,16 +161,41 @@ namespace CosmicMythos
 
         private void AdvanceFloorAndSyncPlayer()
         {
-            currentFloor++;
-            if (currentFloor >= 3)
+            TransitionToFloor(incrementFloor: true);
+        }
+
+        /// <summary>
+        /// Isaac Forget Me Now / 5-Pip Dice effect: regenerates the current floor layout
+        /// cleanly at the same floor depth for fresh encounters, Relics, and Boss rewards.
+        /// </summary>
+        public void RerollCurrentFloorForDice()
+        {
+            TransitionToFloor(incrementFloor: false);
+            CosmicModalUIController.Instance?.ShowPickupBanner("FORGET THE ~ (5-PIP DIE)", $"Floor {currentFloor} shifted anew!");
+        }
+
+        private void TransitionToFloor(bool incrementFloor)
+        {
+            if (incrementFloor)
             {
-                CosmicUnlockTracker.TryUnlock(CosmicUnlockId.Floor2Mastery);
+                currentFloor++;
+                if (currentFloor >= 3)
+                {
+                    CosmicUnlockTracker.TryUnlock(CosmicUnlockId.Floor2Mastery);
+                }
             }
+
+            if (playerObject != null && playerObject.TryGetComponent(out RunCurrencyWallet wallet))
+            {
+                wallet.ResetFloorGoldenFlags();
+            }
+
             CleanupFloorScopedObjects();
 
             if (floorGenerator != null)
             {
-                floorGenerator.AdvanceToNextFloor();
+                if (incrementFloor) floorGenerator.AdvanceToNextFloor();
+                else floorGenerator.GenerateFloor(currentFloor);
             }
 
             TeleportPlayerToStartIsland();
@@ -277,7 +325,15 @@ namespace CosmicMythos
 
                 if (playerObject.TryGetComponent(out SpriteRenderer sr))
                 {
-                    sr.color = selectedCharacter.characterTint;
+                    if (selectedCharacter.characterSprite != null)
+                    {
+                        sr.sprite = selectedCharacter.characterSprite;
+                        sr.color = Color.white;
+                    }
+                    else
+                    {
+                        sr.color = selectedCharacter.characterTint;
+                    }
                 }
 
                 if (playerObject.TryGetComponent(out SiblingSignaturePassive sig))
@@ -329,6 +385,7 @@ namespace CosmicMythos
             if (floorGenerator == null) return;
             string loopSuffix = victoryLapCount > 0 ? $" [LOOP {victoryLapCount + 1}]" : string.Empty;
             string title = $"FLOOR {currentFloor} — {floorGenerator.activeGodTheme.ToString().ToUpper()}{loopSuffix}";
+            CosmicAudioManager.Instance?.SetFloorTheme(floorGenerator.activeGodTheme);
             if (hudController != null)
             {
                 hudController.SetChapterBanner(title);
@@ -388,6 +445,7 @@ namespace CosmicMythos
             DestroyAll<HealthPickup2D>();
             DestroyAll<SoulFirePickup2D>();
             DestroyAll<VoidAshPickup2D>();
+            DestroyAll<AstralBatteryPickup2D>();
             DestroyAll<EchoWorldPickup2D>();
             DestroyAll<PixiePickup2D>();
             DestroyAll<ActiveRelicWorldPickup2D>();
@@ -405,6 +463,7 @@ namespace CosmicMythos
             DestroyAll<PrayerStatueBoss2D>();
             DestroyAll<BossRushAltar2D>();
             DestroyAll<AstralCrawlspace2D>();
+            DestroyAll<AstralDiceAltar2D>();
             AstralCrawlspace2D.CrawlspacesThisFloor = 0;
         }
 

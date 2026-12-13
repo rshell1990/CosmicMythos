@@ -173,6 +173,7 @@ namespace CosmicMythos
                 if (wallBouncesRemaining > 0)
                 {
                     wallBouncesRemaining--;
+                    ResetHitHistory();
                     Vector2 closest = other.ClosestPoint(transform.position);
                     Vector2 normal = ((Vector2)transform.position - closest);
                     if (normal.sqrMagnitude < 0.0001f) normal = -_direction;

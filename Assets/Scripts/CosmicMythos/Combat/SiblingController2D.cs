@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CosmicMythos
@@ -29,17 +30,22 @@ namespace CosmicMythos
         private HymnDeckController _deck;
         private CosmicHealth _health;
         private SiblingSignaturePassive _signature;
+        private SpriteRenderer _spriteRenderer;
         private Camera _mainCam;
 
         private Vector2 _moveInput;
         private Vector2 _aimDirection = Vector2.right;
         private Vector2 _dashDirection;
         private Vector2 _knockbackVelocity;
+        private Vector3 _baseScale = Vector3.one;
         private float _fireCooldownTimer;
         private float _dashTimer;
         private float _dashCooldownTimer;
+        private float _dashGhostTimer;
+        private float _walkBobPhase;
         private bool _isDashing;
         private bool _arrowFireHeld;
+        private readonly HashSet<int> _dashHitIds = new HashSet<int>();
 
         public Vector2 AimDirection => _aimDirection;
 
@@ -54,6 +60,8 @@ namespace CosmicMythos
             _deck = GetComponent<HymnDeckController>();
             _health = GetComponent<CosmicHealth>();
             _signature = GetComponent<SiblingSignaturePassive>();
+            _spriteRenderer = GetComponent<SpriteRenderer>();
+            _baseScale = transform.localScale;
             _mainCam = Camera.main;
         }
 
@@ -63,6 +71,7 @@ namespace CosmicMythos
 
             ReadMovementAndDashInput();
             UpdateAimDirection();
+            UpdateMovementVisuals();
             HandleFiring();
         }
 
@@ -73,6 +82,7 @@ namespace CosmicMythos
             if (_isDashing)
             {
                 _rb.linearVelocity = _dashDirection * _stats.DashSpeed;
+                ApplyDashRammingImpact();
                 _dashTimer -= Time.fixedDeltaTime;
                 if (_dashTimer <= 0f)
                 {
@@ -108,6 +118,7 @@ namespace CosmicMythos
             if (dashPressed && _dashCooldownTimer <= 0f && !_isDashing)
             {
                 _isDashing = true;
+                _dashHitIds.Clear();
                 _dashTimer = _stats.DashDuration;
                 _dashCooldownTimer = dashCooldown;
                 _dashDirection = _moveInput.sqrMagnitude > 0.01f ? _moveInput.normalized : _aimDirection;
@@ -119,6 +130,31 @@ namespace CosmicMythos
 
                 _signature?.OnSiblingDash(transform.position);
                 CosmicAudioManager.Instance?.PlayDash();
+            }
+        }
+
+        private void ApplyDashRammingImpact()
+        {
+            if (_inventory == null || !_inventory.HasDashRamming || _stats == null) return;
+
+            float ramDmg = Mathf.Max(8f, _stats.Power * 2.2f);
+            Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, 0.9f);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider2D col = hits[i];
+                if (col == null || !col.CompareTag("Enemy")) continue;
+                int id = col.gameObject.GetInstanceID();
+                if (!_dashHitIds.Add(id)) continue;
+
+                if (col.TryGetComponent(out CosmicHealth enemyHp) && !enemyHp.IsDead)
+                {
+                    enemyHp.TakeDamage(ramDmg);
+                    CosmicVFXSpawner.Instance?.SpawnHitSparks(col.transform.position, new Color(1f, 0.72f, 0.25f));
+                }
+                if (col.TryGetComponent(out CosmicEnemyAI2D ai))
+                {
+                    ai.ApplyKnockback(_dashDirection * 8.5f);
+                }
             }
         }
 
@@ -485,6 +521,84 @@ namespace CosmicMythos
                 if (modules[m] != null)
                 {
                     modules[m].OnDirectAttackHit(transform, target, hitDamage, hitPos);
+                }
+            }
+        }
+
+        private void UpdateMovementVisuals()
+        {
+            if (_spriteRenderer != null && Mathf.Abs(_aimDirection.x) > 0.08f)
+            {
+                _spriteRenderer.flipX = _aimDirection.x < 0f;
+            }
+
+            if (_isDashing)
+            {
+                transform.localScale = new Vector3(_baseScale.x * 1.18f, _baseScale.y * 0.84f, _baseScale.z);
+                _dashGhostTimer -= Time.deltaTime;
+                if (_dashGhostTimer <= 0f)
+                {
+                    _dashGhostTimer = 0.035f;
+                    SpawnDashAfterimage();
+                }
+                return;
+            }
+
+            _dashGhostTimer = 0f;
+            if (_moveInput.sqrMagnitude > 0.01f)
+            {
+                _walkBobPhase += Time.deltaTime * 14f;
+                float pulse = Mathf.Sin(_walkBobPhase) * 0.08f;
+                transform.localScale = new Vector3(_baseScale.x * (1f - pulse * 0.5f), _baseScale.y * (1f + pulse), _baseScale.z);
+            }
+            else
+            {
+                _walkBobPhase = 0f;
+                transform.localScale = Vector3.Lerp(transform.localScale, _baseScale, Time.deltaTime * 18f);
+            }
+        }
+
+        private void SpawnDashAfterimage()
+        {
+            if (_spriteRenderer == null || _spriteRenderer.sprite == null) return;
+
+            GameObject ghost = new GameObject("SiblingDashGhost");
+            ghost.transform.position = transform.position;
+            ghost.transform.localScale = transform.localScale;
+            SpriteRenderer gsr = ghost.AddComponent<SpriteRenderer>();
+            gsr.sprite = _spriteRenderer.sprite;
+            gsr.flipX = _spriteRenderer.flipX;
+            gsr.sortingOrder = _spriteRenderer.sortingOrder - 1;
+            Color c = _spriteRenderer.color;
+            gsr.color = new Color(c.r, c.g, c.b, 0.55f);
+            ghost.AddComponent<DashAfterimageFade>();
+        }
+
+        private sealed class DashAfterimageFade : MonoBehaviour
+        {
+            private SpriteRenderer _sr;
+            private float _life = 0.16f;
+            private float _startAlpha = 0.55f;
+
+            private void Awake()
+            {
+                _sr = GetComponent<SpriteRenderer>();
+                if (_sr != null) _startAlpha = _sr.color.a;
+            }
+
+            private void Update()
+            {
+                _life -= Time.deltaTime;
+                if (_life <= 0f)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+                if (_sr != null)
+                {
+                    Color c = _sr.color;
+                    c.a = _startAlpha * (_life / 0.16f);
+                    _sr.color = c;
                 }
             }
         }

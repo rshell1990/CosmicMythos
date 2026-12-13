@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab8bd22663e306f4ea31f05a59845283, type: 3}
+  m_Name: Sibling_Death
+  m_EditorClassIdentifier: 
+  siblingName: Death
+  aspect: 2
+  loreTagline: "The First Tear \u2014 weaves starlight constellations."
+  characterTint: {r: 1, g: 1, b: 1, a: 1}
+  startingMaxHealth: 100
+  startingSoulFire: 25
+  basePower: 24
+  baseCadence: 1
+  baseVelocity: 16
+  baseReach: 10
+  baseMoveSpeed: 7.5
+  baseAgility: 1
+  baseBonusCharges: 0
+  starterHymn: {fileID: 11400000, guid: ee76601736d369e4a8de619482c4bbb7, type: 2}
+  extraStartingHymns:
+  - {fileID: 11400000, guid: c3244a34dad9426458f96f9e6d5442d4, type: 2}
+  startingRelics:
+  - {fileID: 11400000, guid: f2e86450d02904e4f889dc98eb735568, type: 2}
+  startingPixie: {fileID: 11400000, guid: 8101844d184b3a84f8eece25d626fe1f, type: 2}
+  startingActiveRelic: {fileID: 11400000, guid: 9a4648cff2e9a73408daea8bafcf1b0d,
+    type: 2}
+  startingEcho: {fileID: 11400000, guid: 0b2fbbebc600beb42803daedda9e98e5, type: 2}

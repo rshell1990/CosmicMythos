@@ -42,8 +42,10 @@ namespace CosmicMythos
         private Vector2 _lungeDirection;
         private Vector2 _knockbackVelocity;
         private Vector3 _roomAnchor;
+        private Vector3 _baseScale = Vector3.one;
         private bool _hasDetonated;
         private float _spawnGraceTimer;
+        private float _bobPhase;
 
         public float spawnGraceDuration = 0.45f;
 
@@ -52,6 +54,8 @@ namespace CosmicMythos
             _health = GetComponent<CosmicHealth>();
             _sr = GetComponentInChildren<SpriteRenderer>();
             if (_sr != null) _baseColor = _sr.color;
+            _baseScale = transform.localScale;
+            _bobPhase = Random.Range(0f, Mathf.PI * 2f);
             _strafeSign = Random.value > 0.5f ? 1 : -1;
             _roomAnchor = transform.parent != null ? transform.parent.position : transform.position;
             _spawnGraceTimer = spawnGraceDuration;
@@ -79,6 +83,11 @@ namespace CosmicMythos
             if (_sr != null) _sr.color = tint;
         }
 
+        public void SetBaseScale(Vector3 scale)
+        {
+            _baseScale = scale;
+        }
+
         private void Update()
         {
             if (_playerTarget == null || !_playerTarget.gameObject.activeInHierarchy || Time.timeScale <= 0f) return;
@@ -86,6 +95,9 @@ namespace CosmicMythos
             if (_spawnGraceTimer > 0f)
             {
                 _spawnGraceTimer -= Time.deltaTime;
+                float u = spawnGraceDuration > 0f ? 1f - Mathf.Clamp01(_spawnGraceTimer / spawnGraceDuration) : 1f;
+                float pop = Mathf.Lerp(0.25f, 1f, Mathf.Sin(u * Mathf.PI * 0.5f));
+                transform.localScale = _baseScale * pop;
                 if (_sr != null)
                 {
                     Color c = _baseColor;
@@ -148,7 +160,38 @@ namespace CosmicMythos
                     break;
             }
 
+            UpdateEnemyVisuals(dirToPlayer);
             ClampInsideRoomBounds();
+        }
+
+        private void UpdateEnemyVisuals(Vector2 dirToPlayer)
+        {
+            if (_sr != null && Mathf.Abs(dirToPlayer.x) > 0.08f)
+            {
+                _sr.flipX = dirToPlayer.x < 0f;
+            }
+
+            if (_currentState == AIState.TelegraphAttack)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 28f);
+                float swell = Mathf.Lerp(1.06f, 1.2f, pulse);
+                transform.localScale = new Vector3(_baseScale.x * swell, _baseScale.y * (2.06f - swell), _baseScale.z);
+                if (_sr != null)
+                {
+                    _sr.color = Color.Lerp(_baseColor, new Color(1f, 0.38f, 0.28f, 1f), 0.45f + pulse * 0.55f);
+                }
+                return;
+            }
+
+            if (_currentState == AIState.ExecutingAttack)
+            {
+                transform.localScale = new Vector3(_baseScale.x * 1.16f, _baseScale.y * 0.86f, _baseScale.z);
+                return;
+            }
+
+            _bobPhase += Time.deltaTime * (archetype == EnemyArchetype.VoidChaser ? 12f : 8f);
+            float bob = Mathf.Sin(_bobPhase) * 0.06f;
+            transform.localScale = new Vector3(_baseScale.x * (1f - bob * 0.5f), _baseScale.y * (1f + bob), _baseScale.z);
         }
 
         private void ClampInsideRoomBounds()
@@ -364,6 +407,9 @@ namespace CosmicMythos
 
         private void OnMinibossDefeated()
         {
+            CosmicVFXSpawner.Instance?.SpawnBurst(transform.position, new Color(1f, 0.82f, 0.32f), 20, 6f, 0.42f, 0.34f);
+            CosmicCamera2D.Instance?.Shake(0.22f, 0.16f);
+            CosmicModalUIController.Instance?.ShowPickupBanner("MINIBOSS VANQUISHED", "Open the Hymn Chest to claim a new Verse!");
             if (hymnDraftChestPrefab != null)
             {
                 Instantiate(hymnDraftChestPrefab, transform.position, Quaternion.identity, transform.parent);

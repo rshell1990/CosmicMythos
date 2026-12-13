@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 572eef9afc8930c47a2b413143132168, type: 3}
+  m_Name: Hymn_ElementalChoir
+  m_EditorClassIdentifier: 
+  hymnName: Elemental Choir
+  description: Rapid elemental fan granting Elements devotion.
+  cardArt: {fileID: -4833421638586618547, guid: f90d44c535f8bbf4e96cdb02dc05f68e,
+    type: 3}
+  upgradedVersion: {fileID: 11400000, guid: f6f7ca0bc453c3640b113ff6182a960e, type: 2}
+  devotionGrants:
+  - god: 3
+    amount: 1
+  powerMultiplier: 1.3
+  baseRecastDelay: 0.32
+  velocityMultiplier: 1
+  reachMultiplier: 1
+  baseProjectilesPerCast: 4
+  spreadAngle: 14
+  maxCharges: 4
+  chargeRechargeTime: 2
+  castStyle: 0
+  beamTint: {r: 1, g: 0.86, b: 0.32, a: 0.92}
+  projectilePrefab: {fileID: 7218857118734316702, guid: 964b5c58465a02b4c8ba5d54a42af47e,
+    type: 3}

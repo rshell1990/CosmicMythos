@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab8bd22663e306f4ea31f05a59845283, type: 3}
+  m_Name: Sibling_Dreams
+  m_EditorClassIdentifier: 
+  siblingName: Dreams
+  aspect: 5
+  loreTagline: "Astral Mirage \u2014 fragile vessel with high agility."
+  characterTint: {r: 0.85, g: 0.65, b: 1, a: 1}
+  startingMaxHealth: 75
+  startingSoulFire: 50
+  basePower: 21
+  baseCadence: 1.15
+  baseVelocity: 17
+  baseReach: 11
+  baseMoveSpeed: 8.4
+  baseAgility: 1.35
+  baseBonusCharges: 0
+  starterHymn: {fileID: 11400000, guid: ee76601736d369e4a8de619482c4bbb7, type: 2}
+  extraStartingHymns:
+  - {fileID: 11400000, guid: 6f7120bf14e16a843b7c74c2e5378edf, type: 2}
+  startingRelics:
+  - {fileID: 11400000, guid: 0a61e26b93e8aa14f9849efdfeb2a8d1, type: 2}
+  startingPixie: {fileID: 11400000, guid: 91640c84675def4468ec5347259e2f77, type: 2}
+  startingActiveRelic: {fileID: 11400000, guid: 9a4648cff2e9a73408daea8bafcf1b0d,
+    type: 2}
+  startingEcho: {fileID: 11400000, guid: fdd81a7ccd24fa74584e704ab35005fa, type: 2}

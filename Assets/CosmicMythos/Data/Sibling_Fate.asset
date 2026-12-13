@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab8bd22663e306f4ea31f05a59845283, type: 3}
+  m_Name: Sibling_Fate
+  m_EditorClassIdentifier: 
+  siblingName: Fate
+  aspect: 4
+  loreTagline: "Golden Thread \u2014 piercing velocity & Die of the Mother."
+  characterTint: {r: 1, g: 0.9, b: 0.55, a: 1}
+  startingMaxHealth: 80
+  startingSoulFire: 50
+  basePower: 26
+  baseCadence: 1.1
+  baseVelocity: 21
+  baseReach: 13.5
+  baseMoveSpeed: 7.8
+  baseAgility: 1.1
+  baseBonusCharges: 0
+  starterHymn: {fileID: 11400000, guid: ee76601736d369e4a8de619482c4bbb7, type: 2}
+  extraStartingHymns:
+  - {fileID: 11400000, guid: 9d8549984afc11541a7051cbb1ebcd87, type: 2}
+  startingRelics:
+  - {fileID: 11400000, guid: 0c3372143c100904baccd5eb41b721de, type: 2}
+  startingPixie: {fileID: 11400000, guid: 91640c84675def4468ec5347259e2f77, type: 2}
+  startingActiveRelic: {fileID: 11400000, guid: e81f649b560f6a94cb0477751fa705af,
+    type: 2}
+  startingEcho: {fileID: 11400000, guid: 47fb3215484eca94881ad340257d967d, type: 2}

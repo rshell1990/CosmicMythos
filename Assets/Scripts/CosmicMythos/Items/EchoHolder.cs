@@ -233,29 +233,7 @@ namespace CosmicMythos
 
         private void RerollRoomPedestals2D()
         {
-            const float roomRange = 16f;
-            int rerolledCount = 0;
-
-            RelicWorldPickup2D[] relics = FindObjectsByType<RelicWorldPickup2D>(FindObjectsSortMode.None);
-            for (int i = 0; i < relics.Length; i++)
-            {
-                if (Vector2.Distance(transform.position, relics[i].transform.position) <= roomRange)
-                {
-                    relics[i].RerollRelic();
-                    rerolledCount++;
-                }
-            }
-
-            ShopPedestalVending2D[] shopPedestals = FindObjectsByType<ShopPedestalVending2D>(FindObjectsSortMode.None);
-            for (int i = 0; i < shopPedestals.Length; i++)
-            {
-                if (Vector2.Distance(transform.position, shopPedestals[i].transform.position) <= roomRange)
-                {
-                    shopPedestals[i].StockPedestal();
-                    CosmicVFXSpawner.Instance?.SpawnHitSparks(shopPedestals[i].transform.position, Color.cyan);
-                    rerolledCount++;
-                }
-            }
+            int rerolledCount = ActiveRelicHolder.RerollPedestalsInRange(transform.position, 16f);
 
             CosmicAudioManager.Instance?.PlaySoulFire();
             CosmicModalUIController.Instance?.ShowPickupBanner(

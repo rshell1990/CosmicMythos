@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d0348775b9d5fe49ae01732cba15517, type: 3}
+  m_Name: ActiveRelic_HeraldsBell
+  m_EditorClassIdentifier: 
+  relicName: Bell of the First Tear
+  description: Conjures 3 homing Cosmic Wisps (5 if Empowered).
+  icon: {fileID: 6071674941588157152, guid: c3deae4eabf0f9c4dbb97abd912971d2, type: 3}
+  worldPickupPrefab: {fileID: 8875214475684798784, guid: 60e3cc452000a3b4e91d671af3c7733a,
+    type: 3}
+  chargeMode: 0
+  maxChargeRequirement: 2
+  effectType: 6
+  effectPower: 3
+  effectRadius: 6
+  effectVFXPrefab: {fileID: 0}
+  summonPrefab: {fileID: 8448913842647912469, guid: 3ec61d8eac9996e4aa064615be6815ea,
+    type: 3}
+  d20PickupPool: []

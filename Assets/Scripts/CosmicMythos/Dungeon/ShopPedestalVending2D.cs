@@ -10,7 +10,7 @@ namespace CosmicMythos
     [RequireComponent(typeof(Collider2D))]
     public class ShopPedestalVending2D : MonoBehaviour
     {
-        public enum MerchandiseType { RandomAny, Relic, ActiveRelic, Pixie, EchoConsumable, ShatterSparkPack, AstralKey, SoulHeal, SoulFire }
+        public enum MerchandiseType { RandomAny, Relic, ActiveRelic, Pixie, EchoConsumable, ShatterSparkPack, AstralKey, SoulHeal, SoulFire, StarlightCell }
 
         [Header("Vending Configuration")]
         public MerchandiseType merchandiseType = MerchandiseType.RandomAny;
@@ -102,7 +102,8 @@ namespace CosmicMythos
                     MerchandiseType.ShatterSparkPack,
                     MerchandiseType.AstralKey,
                     MerchandiseType.SoulHeal,
-                    MerchandiseType.SoulFire
+                    MerchandiseType.SoulFire,
+                    MerchandiseType.StarlightCell
                 };
                 _resolvedType = options[Random.Range(0, options.Length)];
             }
@@ -163,6 +164,11 @@ namespace CosmicMythos
                 case MerchandiseType.SoulFire:
                     _finalPrice = 8;
                     SetDisplay($"Soul Fire (+{Mathf.RoundToInt(soulFirePackAmount)})", null, _finalPrice);
+                    break;
+
+                case MerchandiseType.StarlightCell:
+                    _finalPrice = 5;
+                    SetDisplay("Starlight Cell (Full Charge)", null, _finalPrice);
                     break;
             }
         }
@@ -256,6 +262,18 @@ namespace CosmicMythos
                     {
                         granted = soulHealth.AddSoulFire(soulFirePackAmount);
                     }
+                    break;
+
+                case MerchandiseType.StarlightCell:
+                    bool activeCharged = _playerObj.TryGetComponent(out ActiveRelicHolder chargeHolder)
+                        && chargeHolder.TryRechargeFromBattery(100f, fullRecharge: true);
+                    bool hymnsCharged = false;
+                    if (_playerObj.TryGetComponent(out HymnDeckController chargeDeck) && chargeDeck.HasAnyDepletedChargedHymn())
+                    {
+                        chargeDeck.RefillAllCharges();
+                        hymnsCharged = true;
+                    }
+                    granted = activeCharged || hymnsCharged;
                     break;
             }
 

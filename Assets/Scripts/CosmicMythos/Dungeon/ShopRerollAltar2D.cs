@@ -4,17 +4,21 @@ using UnityEngine;
 namespace CosmicMythos
 {
     /// <summary>
-    /// Isaac-style Shop Restock/Reroll machine: pay Cosmic Dust [F] (or bomb with a Shatter Spark)
-    /// to restock all ShopPedestalVending2D pedestals in the current Shop room.
+    /// Isaac-style Restock/Reroll machine: pay Cosmic Dust [F] (or bomb with a Shatter Spark)
+    /// to reroll Shop pedestals or Relic Room pedestals in the current room.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
     public class ShopRerollAltar2D : MonoBehaviour
     {
         public int rerollDustCost = 5;
+        public bool canJamAfterUse = false;
+        [Range(0f, 1f)] public float jamChance = 0.28f;
         public KeyCode interactKey = KeyCode.F;
         public TextMeshPro worldLabel;
 
         private bool _playerInRange;
+        private bool _isJammed;
+        private int _usesCount;
         private GameObject _playerObj;
 
         private void Awake()
@@ -25,7 +29,7 @@ namespace CosmicMythos
 
         private void Update()
         {
-            if (_playerInRange && Input.GetKeyDown(interactKey))
+            if (_playerInRange && !_isJammed && Input.GetKeyDown(interactKey))
             {
                 TryRerollShop();
             }
@@ -37,7 +41,10 @@ namespace CosmicMythos
             {
                 _playerInRange = true;
                 _playerObj = other.gameObject;
-                InteractionPromptHUD.Instance?.ShowPrompt(this, $"[{interactKey}] Reroll Shop ({rerollDustCost} Dust)");
+                if (!_isJammed)
+                {
+                    InteractionPromptHUD.Instance?.ShowPrompt(this, $"[{interactKey}] Reroll Pedestals ({rerollDustCost} Dust)");
+                }
             }
         }
 
@@ -52,30 +59,40 @@ namespace CosmicMythos
 
         public void TryRerollShop()
         {
-            if (_playerObj == null) return;
+            if (_isJammed || _playerObj == null) return;
             RunCurrencyWallet wallet = _playerObj.GetComponent<RunCurrencyWallet>();
             if (wallet == null || !wallet.TrySpendDust(rerollDustCost)) return;
 
             RerollAllPedestalsInRoom();
             rerollDustCost += 3; // Escalates slightly per use like Isaac's Restock Machine
+
+            if (canJamAfterUse && _usesCount > 0 && Random.value <= jamChance)
+            {
+                _isJammed = true;
+                InteractionPromptHUD.Instance?.HidePrompt(this);
+                CosmicModalUIController.Instance?.ShowPickupBanner("Restock Machine Jammed!", "The reroll gears lock up in sparks.");
+            }
+
             UpdateLabel();
         }
 
         public void RerollAllPedestalsInRoom()
         {
-            Transform roomRoot = transform.parent != null ? transform.parent : transform;
-            ShopPedestalVending2D[] pedestals = roomRoot.GetComponentsInChildren<ShopPedestalVending2D>(true);
-            for (int i = 0; i < pedestals.Length; i++)
-            {
-                pedestals[i].StockPedestal();
-            }
+            if (_isJammed) return;
+            _usesCount++;
+
+            Vector3 roomCenter = transform.parent != null ? transform.parent.position : transform.position;
+            ActiveRelicHolder.RerollPedestalsInRange(roomCenter, 16f);
+            CosmicAudioManager.Instance?.PlaySoulFire();
         }
 
         private void UpdateLabel()
         {
             if (worldLabel != null)
             {
-                worldLabel.text = $"Reroll Shop [F]\n({rerollDustCost} Dust)";
+                worldLabel.text = _isJammed
+                    ? "Reroll Jammed"
+                    : $"Reroll [F]\n({rerollDustCost} Dust)";
             }
         }
     }

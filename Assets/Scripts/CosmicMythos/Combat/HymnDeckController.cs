@@ -194,9 +194,33 @@ namespace CosmicMythos
             }
         }
 
+        public int FindSlotIndex(HymnAttackData hymn)
+        {
+            if (hymn == null) return -1;
+            for (int i = 0; i < equippedHymns.Count; i++)
+            {
+                if (equippedHymns[i].data == hymn) return i;
+            }
+            return -1;
+        }
+
+        public bool HasHymnOrUpgrade(HymnAttackData hymn)
+        {
+            if (hymn == null) return false;
+            if (FindSlotIndex(hymn) >= 0) return true;
+            return hymn.upgradedVersion != null && FindSlotIndex(hymn.upgradedVersion) >= 0;
+        }
+
         public void AddHymn(HymnAttackData newHymn)
         {
             if (newHymn == null) return;
+
+            int existingIdx = FindSlotIndex(newHymn);
+            if (existingIdx >= 0 && newHymn.upgradedVersion != null && UpgradeHymn(existingIdx))
+            {
+                return;
+            }
+
             int bonusCharges = _stats != null ? _stats.BonusCharges : 0;
 
             equippedHymns.Add(new RuntimeHymnSlot(newHymn, bonusCharges));
@@ -241,6 +265,20 @@ namespace CosmicMythos
                     slot.rechargeTimer = 0f;
                 }
             }
+        }
+
+        public bool HasAnyDepletedChargedHymn()
+        {
+            int bonusCharges = _stats != null ? _stats.BonusCharges : 0;
+            for (int i = 0; i < equippedHymns.Count; i++)
+            {
+                RuntimeHymnSlot slot = equippedHymns[i];
+                if (slot.data != null && slot.data.maxCharges > 0 && slot.currentCharges < slot.data.maxCharges + bonusCharges)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public void RefundOneChargeToActiveOrFirst()

@@ -34,7 +34,12 @@ namespace CosmicMythos
             public GameObject prayerRoomPrefab;
             public GameObject bossRoomPrefab;
             public GameObject secretRoomPrefab;
+            public GameObject sanctumRoomPrefab;
+            public GameObject curseRoomPrefab;
+            public GameObject arcadeRoomPrefab;
         }
+
+        public static int SkippedRelicRooms = 0;
 
         [Header("Run & Floor Progression")]
         public int currentFloor = 1;
@@ -97,6 +102,7 @@ namespace CosmicMythos
 
         public void ResetGodRotation()
         {
+            SkippedRelicRooms = 0;
             ActiveRunSeed = seed != 0 ? seed : UnityEngine.Random.Range(100000, 999999);
             _remainingGods = new List<GodAspect>
             {
@@ -110,6 +116,12 @@ namespace CosmicMythos
 
         public void AdvanceToNextFloor()
         {
+            bool skippedRelic = _grid.Values.Any(r => r.type == RoomType.Relic && !r.visited);
+            if (skippedRelic)
+            {
+                SkippedRelicRooms++;
+            }
+
             currentFloor++;
             GenerateFloor(currentFloor);
         }
@@ -186,7 +198,9 @@ namespace CosmicMythos
                 }
             }
 
-            EnsureMinimumDeadEnds(FloorCurseManager.IsLabyrinthCurseActive ? 5 : 4);
+            int minDeadEnds = FloorCurseManager.IsLabyrinthCurseActive ? 7 : (floorNumber >= 2 ? 6 : 5);
+            if (floorNumber % 2 == 0) minDeadEnds++;
+            EnsureMinimumDeadEnds(minDeadEnds);
             LinkAllNeighbors();
             AssignSpecialRooms();
             PlaceSecretRooms(2);
@@ -196,10 +210,29 @@ namespace CosmicMythos
             OnFloorGenerated?.Invoke();
 
             GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null && player.TryGetComponent(out SiblingInventory inv) && inv.HasFullMapReveal)
+            if (player != null && player.TryGetComponent(out SiblingInventory inv))
             {
-                RevealEntireFloorMap();
+                if (inv.HasFullMapReveal)
+                {
+                    RevealEntireFloorMap();
+                }
+                else if (inv.HasSecretRoomSense)
+                {
+                    RevealSecretRooms();
+                }
             }
+        }
+
+        public void RevealSecretRooms()
+        {
+            foreach (RoomNode node in _grid.Values)
+            {
+                if (node.type == RoomType.Secret)
+                {
+                    node.revealed = true;
+                }
+            }
+            OnMapUpdated?.Invoke();
         }
 
         public void RevealEntireFloorMap()
@@ -290,6 +323,36 @@ namespace CosmicMythos
                 int pick = UnityEngine.Random.Range(0, deadEnds.Count);
                 deadEnds[pick].type = role;
                 deadEnds.RemoveAt(pick);
+            }
+
+            if (currentFloor >= 2 && deadEnds.Count > 0)
+            {
+                float sanctumChance = Mathf.Clamp(0.22f + SkippedRelicRooms * 0.22f, 0.22f, 0.85f);
+                if (UnityEngine.Random.value <= sanctumChance)
+                {
+                    int pick = UnityEngine.Random.Range(0, deadEnds.Count);
+                    deadEnds[pick].type = RoomType.Sanctum;
+                    deadEnds.RemoveAt(pick);
+                    SkippedRelicRooms = 0;
+                }
+            }
+
+            if (deadEnds.Count > 0 && UnityEngine.Random.value <= 0.65f)
+            {
+                int pick = UnityEngine.Random.Range(0, deadEnds.Count);
+                deadEnds[pick].type = RoomType.Curse;
+                deadEnds.RemoveAt(pick);
+            }
+
+            if (currentFloor % 2 == 0 && deadEnds.Count > 0)
+            {
+                GameObject player = GameObject.FindGameObjectWithTag("Player");
+                if (player != null && player.TryGetComponent(out RunCurrencyWallet wallet) && wallet.cosmicDust >= 5)
+                {
+                    int pick = UnityEngine.Random.Range(0, deadEnds.Count);
+                    deadEnds[pick].type = RoomType.Arcade;
+                    deadEnds.RemoveAt(pick);
+                }
             }
 
             List<RoomNode> minibossCandidates = _grid.Values
@@ -427,7 +490,8 @@ namespace CosmicMythos
 
                     spawnedBridges.TryGetValue((node.gridPos, neighborPos), out GameObject bridgeObj);
                     bool requiresKey = neighbor.type == RoomType.Relic && currentFloor >= 2;
-                    doorways.ConfigureEdge(dir, true, isSecretNeighbor, requiresKey, bridgeObj, neighborPos);
+                    bool isCurseDoor = node.type == RoomType.Curse;
+                    doorways.ConfigureEdge(dir, true, isSecretNeighbor, requiresKey, bridgeObj, neighborPos, isCurseDoor);
                 }
             }
         }
@@ -492,6 +556,9 @@ namespace CosmicMythos
                 case RoomType.Prayer: return theme.prayerRoomPrefab;
                 case RoomType.Boss: return theme.bossRoomPrefab;
                 case RoomType.Secret: return theme.secretRoomPrefab;
+                case RoomType.Sanctum: return theme.sanctumRoomPrefab;
+                case RoomType.Curse: return theme.curseRoomPrefab;
+                case RoomType.Arcade: return theme.arcadeRoomPrefab;
                 default:
                     return (theme.standardRoomPrefabs != null && theme.standardRoomPrefabs.Length > 0)
                         ? theme.standardRoomPrefabs[UnityEngine.Random.Range(0, theme.standardRoomPrefabs.Length)]

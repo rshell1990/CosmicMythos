@@ -71,6 +71,9 @@ namespace CosmicMythos
         public TextMeshProUGUI dreamsDevotionText;
         public bool hideZeroDevotion = false;
 
+        [Header("Found HUD Live Stats (Mid-Left)")]
+        public TextMeshProUGUI foundStatsText;
+
         [Header("Screen Damage Feedback")]
         public Image hitFlashOverlay;
 
@@ -99,6 +102,7 @@ namespace CosmicMythos
             UpdatePixieStatus();
             UpdateSignatureStatus();
             UpdateDevotionCounters();
+            UpdateFoundStats();
             UpdateHymnDeckBar();
             UpdateRunTimer();
             UpdateHitFlash();
@@ -192,8 +196,18 @@ namespace CosmicMythos
         {
             if (playerWallet == null) return;
             if (dustText != null) dustText.text = $"Dust: {playerWallet.cosmicDust}";
-            if (keysText != null) keysText.text = $"Keys: {playerWallet.astralKeys}";
-            if (sparksText != null) sparksText.text = $"Sparks: {playerWallet.shatterSparks}";
+            if (keysText != null)
+            {
+                keysText.text = playerWallet.hasGoldenKey
+                    ? $"Keys: {playerWallet.astralKeys} <color=#FFD966>[GOLD]</color>"
+                    : $"Keys: {playerWallet.astralKeys}";
+            }
+            if (sparksText != null)
+            {
+                sparksText.text = playerWallet.hasGoldenSpark
+                    ? $"Sparks: {playerWallet.shatterSparks} <color=#FFD966>[GOLD]</color>"
+                    : $"Sparks: {playerWallet.shatterSparks}";
+            }
         }
 
         private void UpdateEchoSlot()
@@ -325,6 +339,25 @@ namespace CosmicMythos
             if (label == null) return;
             label.gameObject.SetActive(!hideZeroDevotion || value > 0);
             label.text = $"{godName}  {value}";
+        }
+
+        private void UpdateFoundStats()
+        {
+            if (foundStatsText == null || playerStats == null) return;
+
+            string crownTag = playerStats.IsCrownActive ? " <color=#FFD966>[x1.65]</color>" : string.Empty;
+            string rageTag = playerStats.IsBabylonRageActive ? " <color=#FF6B6B>[SUN]</color>" : string.Empty;
+            string shieldTag = (playerHealth != null && playerHealth.mantleShieldActive) ? "\n<color=#8BE9FD>[MANTLE READY]</color>" : string.Empty;
+
+            foundStatsText.text =
+                $"PWR  {playerStats.Power:F1}{crownTag}{rageTag}\n" +
+                $"CAD  {playerStats.Cadence:F2}x\n" +
+                $"VEL  {playerStats.Velocity:F1}\n" +
+                $"RCH  {playerStats.Reach:F1}\n" +
+                $"SPD  {playerStats.MoveSpeed:F1}\n" +
+                $"AGL  {playerStats.Agility:F2}x\n" +
+                $"FRT  {playerStats.Fortune:F1}\n" +
+                $"SPL  {1 << playerStats.SplitGenerations}x{shieldTag}";
         }
 
         private void UpdateHymnDeckBar()

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1171a7f99a285149a1ea83825acb8c3, type: 3}
+  m_Name: Module_CosmicWispSwarm
+  m_EditorClassIdentifier: 
+  wispMinionPrefab: {fileID: 8448913842647912469, guid: 3ec61d8eac9996e4aa064615be6815ea,
+    type: 3}
+  spawnChanceOnHit: 0.35
+  wispsPerTrigger: 1

@@ -53,7 +53,10 @@ namespace CosmicMythos
                 || roomType == RoomType.Shop
                 || roomType == RoomType.Prayer
                 || roomType == RoomType.Relic
-                || roomType == RoomType.Secret;
+                || roomType == RoomType.Secret
+                || roomType == RoomType.Sanctum
+                || roomType == RoomType.Curse
+                || roomType == RoomType.Arcade;
 
             if (startsPeaceful)
             {
@@ -143,6 +146,10 @@ namespace CosmicMythos
 
         private void SpawnEnemiesForWave()
         {
+            float hpScale = CosmicRunManager.GetScaledStandardEnemyHealthMultiplier();
+            int floor = CosmicRunManager.Instance != null ? CosmicRunManager.Instance.currentFloor : 1;
+            float effectiveChampChance = Mathf.Min(0.32f, championSpawnChance + Mathf.Max(0, floor - 1) * 0.025f);
+
             for (int i = 0; i < spawnPoints.Length; i++)
             {
                 Transform point = spawnPoints[i];
@@ -152,12 +159,12 @@ namespace CosmicMythos
                 if (prefab == null) continue;
 
                 GameObject enemy = Instantiate(prefab, point.position, Quaternion.identity, transform);
-                if (CosmicRunManager.Instance != null && CosmicRunManager.Instance.victoryLapCount > 0 && enemy.TryGetComponent(out CosmicHealth eHp))
+                if (hpScale > 1.01f && enemy.TryGetComponent(out CosmicHealth eHp))
                 {
-                    eHp.maxHealth *= CosmicRunManager.Instance.EnemyHealthLoopMultiplier;
+                    eHp.maxHealth *= hpScale;
                     eHp.currentHealth = eHp.maxHealth;
                 }
-                if (roomType == RoomType.Standard && Random.value <= championSpawnChance)
+                if (roomType == RoomType.Standard && Random.value <= effectiveChampChance)
                 {
                     ChampionEnemy2D.ApplyRandomChampion(enemy);
                 }

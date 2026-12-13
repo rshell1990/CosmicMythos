@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce668d234b941c84fadc56aeb37d5697, type: 3}
+  m_Name: Module_BlightCloud
+  m_EditorClassIdentifier: 
+  blightCloudPrefab: {fileID: 6814845095791999740, guid: 032e1fd173b6fb24297cc941775b5bbb,
+    type: 3}
+  spawnOnExpireChance: 0.45

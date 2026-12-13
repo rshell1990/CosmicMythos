@@ -21,6 +21,10 @@ namespace CosmicMythos
         public bool HasFullLifePowerCrown { get; private set; }
         public bool HasDoubleActiveCharge { get; private set; }
         public bool HasLowHealthSoulShield { get; private set; }
+        public bool HasLowHpRage { get; private set; }
+        public bool HasDustPowerScaling { get; private set; }
+        public bool HasDashRamming { get; private set; }
+        public bool HasSecretRoomSense { get; private set; }
         public int ExtraLivesRemaining { get; private set; }
         public static bool ShowAllEnemyHealthBars { get; private set; }
         public static bool HasBonusChoiceActive { get; private set; }
@@ -108,12 +112,22 @@ namespace CosmicMythos
                 ExtraLivesRemaining += newRelic.extraLives;
             }
 
+            if ((newRelic.sparksOnPickup > 0 || newRelic.keysOnPickup > 0) && TryGetComponent(out RunCurrencyWallet wallet))
+            {
+                if (newRelic.sparksOnPickup > 0) wallet.AddShatterSparks(newRelic.sparksOnPickup);
+                if (newRelic.keysOnPickup > 0) wallet.AddKeys(newRelic.keysOnPickup);
+            }
+
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
 
             if (newRelic.grantsFullMapReveal)
             {
                 FindFirstObjectByType<CosmicFloorGenerator2D>()?.RevealEntireFloorMap();
+            }
+            else if (newRelic.grantsSecretRoomSense)
+            {
+                FindFirstObjectByType<CosmicFloorGenerator2D>()?.RevealSecretRooms();
             }
 
             CosmicModalUIController.Instance?.ShowPickupBanner(newRelic.itemName, newRelic.loreDescription);
@@ -165,6 +179,61 @@ namespace CosmicMythos
             ClearOrbitals();
             RebuildModulesAndStats();
             OnInventoryChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Isaac D4 / 1-Pip / 6-Pip Dice effect: rerolls all owned passive Relics into fresh picks.
+        /// Preserves collected relic count while cleanly rebuilding familiars, stats, and synergies.
+        /// </summary>
+        public int RerollOwnedRelics(List<EmotionItemData> relicPool)
+        {
+            if (relicPool == null || relicPool.Count == 0 || collectedRelics.Count == 0) return 0;
+
+            int count = collectedRelics.Count;
+            List<EmotionItemData> available = new List<EmotionItemData>();
+            for (int i = 0; i < relicPool.Count; i++)
+            {
+                if (relicPool[i] != null && !available.Contains(relicPool[i]))
+                {
+                    available.Add(relicPool[i]);
+                }
+            }
+            if (available.Count == 0) return 0;
+
+            collectedRelics.Clear();
+            ClearOrbitals();
+
+            for (int i = 0; i < count; i++)
+            {
+                List<EmotionItemData> unowned = new List<EmotionItemData>();
+                for (int j = 0; j < available.Count; j++)
+                {
+                    if (!collectedRelics.Contains(available[j]))
+                    {
+                        unowned.Add(available[j]);
+                    }
+                }
+                List<EmotionItemData> source = unowned.Count > 0 ? unowned : available;
+                EmotionItemData picked = source[UnityEngine.Random.Range(0, source.Count)];
+                collectedRelics.Add(picked);
+
+                if (picked.grantsOrbitalFamiliar && picked.orbitalFamiliarPrefab != null)
+                {
+                    SpawnOrbitalFamiliar(picked.orbitalFamiliarPrefab);
+                }
+                if (picked.grantsShootingFamiliar && picked.shootingFamiliarPrefab != null)
+                {
+                    SpawnShootingFamiliar(picked.shootingFamiliarPrefab);
+                }
+                if (picked.extraPixieSlots > 0 && _pixieHolder != null)
+                {
+                    _pixieHolder.ExpandPixieCapacity(picked.extraPixieSlots);
+                }
+            }
+
+            RebuildModulesAndStats();
+            OnInventoryChanged?.Invoke();
+            return count;
         }
 
         private void SpawnOrbitalFamiliar(GameObject prefab)
@@ -256,6 +325,10 @@ namespace CosmicMythos
             HasFullLifePowerCrown = false;
             HasDoubleActiveCharge = false;
             HasLowHealthSoulShield = false;
+            HasLowHpRage = false;
+            HasDustPowerScaling = false;
+            HasDashRamming = false;
+            HasSecretRoomSense = false;
             ShowAllEnemyHealthBars = false;
             HasBonusChoiceActive = false;
             HasShopDiscountActive = false;
@@ -273,6 +346,10 @@ namespace CosmicMythos
                 if (item.grantsFullLifeDamageBonus) HasFullLifePowerCrown = true;
                 if (item.grantsDoubleActiveCharge) HasDoubleActiveCharge = true;
                 if (item.grantsLowHealthSoulShield) HasLowHealthSoulShield = true;
+                if (item.grantsLowHpRage) HasLowHpRage = true;
+                if (item.grantsDustPowerScaling) HasDustPowerScaling = true;
+                if (item.grantsDashRamming) HasDashRamming = true;
+                if (item.grantsSecretRoomSense) HasSecretRoomSense = true;
                 if (item.grantsEnemyHealthBars) ShowAllEnemyHealthBars = true;
                 if (item.grantsBonusChoicePedestal) HasBonusChoiceActive = true;
                 if (item.grantsShopDiscount) HasShopDiscountActive = true;

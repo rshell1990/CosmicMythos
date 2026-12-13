@@ -38,6 +38,7 @@ namespace CosmicMythos
             if (barRoot != null) barRoot.SetActive(true);
 
             CosmicAudioManager.Instance?.PlayBossRoar();
+            CosmicAudioManager.Instance?.SetBossMusicActive(true);
             CosmicModalUIController.Instance?.ShowPickupBanner(
                 $"GUARDIAN: {bossTitle.ToUpperInvariant()}",
                 "Defeat the Floor Guardian to open the Ascension Portal!"
@@ -58,12 +59,14 @@ namespace CosmicMythos
         private void HandleBossDeath()
         {
             UnbindCurrent();
+            CosmicAudioManager.Instance?.SetBossMusicActive(false);
             if (barRoot != null) barRoot.SetActive(false);
         }
 
         public void ForceHide()
         {
             UnbindCurrent();
+            CosmicAudioManager.Instance?.SetBossMusicActive(false);
             if (barRoot != null) barRoot.SetActive(false);
         }
 

@@ -106,9 +106,14 @@ namespace CosmicMythos
             if (relicPickupPrefab != null)
             {
                 GameObject ped = Instantiate(relicPickupPrefab, transform.position, Quaternion.identity, transform.parent);
-                if (ped.TryGetComponent(out RelicWorldPickup2D pickup) && payoutRelicPool.Count > 0)
+                if (ped.TryGetComponent(out RelicWorldPickup2D pickup))
                 {
-                    pickup.relicData = payoutRelicPool[Random.Range(0, payoutRelicPool.Count)];
+                    pickup.requiresAstralKey = false;
+                    if (payoutRelicPool != null && payoutRelicPool.Count > 0)
+                    {
+                        pickup.fixedRelic = null;
+                        pickup.randomRelicPool = new List<EmotionItemData>(payoutRelicPool);
+                    }
                 }
             }
 

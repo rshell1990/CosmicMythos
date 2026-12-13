@@ -37,6 +37,9 @@ namespace CosmicMythos
         public Color shopRoomColor = new Color(0.35f, 0.85f, 0.45f, 1f);
         public Color prayerRoomColor = new Color(0.75f, 0.55f, 1f, 1f);
         public Color secretRoomColor = new Color(0.55f, 0.95f, 0.85f, 0.9f);
+        public Color sanctumRoomColor = new Color(0.42f, 0.88f, 1f, 1f);
+        public Color curseRoomColor = new Color(0.88f, 0.16f, 0.28f, 1f);
+        public Color arcadeRoomColor = new Color(1f, 0.78f, 0.25f, 1f);
 
         private readonly Dictionary<Vector2Int, Image> _spawnedTiles = new Dictionary<Vector2Int, Image>();
         private readonly List<(Vector2Int a, Vector2Int b, Image line)> _spawnedBridges = new List<(Vector2Int, Vector2Int, Image)>();
@@ -256,6 +259,9 @@ namespace CosmicMythos
                 case RoomType.Shop: return "SH";
                 case RoomType.Prayer: return "PR";
                 case RoomType.Secret: return "?";
+                case RoomType.Sanctum: return "*";
+                case RoomType.Curse: return "C";
+                case RoomType.Arcade: return "$";
                 default: return "";
             }
         }
@@ -271,6 +277,9 @@ namespace CosmicMythos
                 case RoomType.Shop: return shopRoomColor;
                 case RoomType.Prayer: return prayerRoomColor;
                 case RoomType.Secret: return secretRoomColor;
+                case RoomType.Sanctum: return sanctumRoomColor;
+                case RoomType.Curse: return curseRoomColor;
+                case RoomType.Arcade: return arcadeRoomColor;
                 default: return fallback;
             }
         }

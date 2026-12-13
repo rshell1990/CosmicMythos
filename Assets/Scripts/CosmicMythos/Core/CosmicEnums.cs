@@ -22,7 +22,10 @@ namespace CosmicMythos
         Shop,       // 1 per floor -> sells Relics/Pixies/Consumables + Floor 2+ Forge
         Prayer,     // 1 per floor -> sacrifice HP for a God-weighted Blessing
         Boss,       // 1 per floor -> drops Hymn Draft + Relic + Ascension Portal
-        Secret      // 2 per floor -> hidden behind cracked walls opened via Shatter Sparks
+        Secret,     // 2 per floor -> hidden behind cracked walls opened via Shatter Sparks
+        Sanctum,    // Planetarium-style cosmic chamber on Floor 2+ -> free unlocked Relic + Soul Fire
+        Curse,      // Isaac-style Curse Room -> thorn doorway damage in/out for Crimson Pact Chests & Void Ash
+        Arcade      // Isaac-style Arcade Room (even floors w/ 5+ Dust) -> Slot Machine, Blood Bank, Oracle & Beggars
     }
 
     public enum HymnCastStyle

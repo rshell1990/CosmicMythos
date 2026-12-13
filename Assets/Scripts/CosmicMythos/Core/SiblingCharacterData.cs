@@ -14,6 +14,7 @@ namespace CosmicMythos
         public string siblingName = "Death";
         public GodAspect aspect = GodAspect.Death;
         [TextArea] public string loreTagline = "The First Tear — weaves starlight constellations.";
+        public Sprite characterSprite;
         public Color characterTint = Color.white;
 
         [Header("Starting Health")]
